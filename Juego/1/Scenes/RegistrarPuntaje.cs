@@ -22,6 +22,8 @@ public sealed class RegistrarPuntaje : Escena
     private readonly Action<Escena> _cambiarEscena;
     private readonly int _puntaje;
     private readonly int? _nivelLlegado;
+    private readonly bool _fastTrack;
+    private readonly DetalleRecord _detalle;
     private readonly DateTimeOffset _fecha;
     private readonly StringBuilder _nombre = new();
     private readonly HistorialRecords _historial = new();
@@ -42,11 +44,13 @@ public sealed class RegistrarPuntaje : Escena
     private float Escala => Math.Min(Game1.VistaPartida.Width / 1280f, Game1.VistaPartida.Height / 720f);
     private Vector2 Centro => new(Game1.VistaPartida.Width * 0.5f, Game1.VistaPartida.Height * 0.5f);
 
-    public RegistrarPuntaje(Action<Escena> cambiarEscena, int puntaje, DateTimeOffset fecha, int? nivelLlegado = null)
+    public RegistrarPuntaje(Action<Escena> cambiarEscena, int puntaje, DateTimeOffset fecha, int? nivelLlegado = null, bool fastTrack = false, DetalleRecord detalle = null)
     {
         _cambiarEscena = cambiarEscena;
         _puntaje = puntaje;
         _nivelLlegado = nivelLlegado;
+        _fastTrack = fastTrack;
+        _detalle = detalle;
         _fecha = fecha;
     }
 
@@ -151,7 +155,7 @@ public sealed class RegistrarPuntaje : Escena
 
     private void Guardar()
     {
-        ResultadoRegistro resultado = _historial.Guardar(_puntaje, _nombre.ToString(), _fecha, _nivelLlegado);
+        ResultadoRegistro resultado = _historial.Guardar(_puntaje, _nombre.ToString(), _fecha, _nivelLlegado, _fastTrack, _detalle);
         if (resultado == ResultadoRegistro.NombreOfensivo)
         {
             _confirmando = false;

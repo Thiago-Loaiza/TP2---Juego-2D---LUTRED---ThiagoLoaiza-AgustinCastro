@@ -24,6 +24,8 @@ public sealed class Salvacion : Escena
     private readonly int _puntajeFinal;
     private readonly int? _nivelLlegado;
     private readonly bool _registrarRecord;
+    private readonly bool _fastTrack;
+    private readonly DetalleRecord _detalle;
     private readonly DateTimeOffset _fechaEscape = DateTimeOffset.Now;
     private readonly string _frase = Random.Shared.Next(2) == 0
         ? "Al final pudiste.\nSabía que lo lograrías."
@@ -35,11 +37,13 @@ public sealed class Salvacion : Escena
     private float _tiempo;
     private bool _terminado;
 
-    public Salvacion(Action<Escena> cambiarEscena, int puntaje = 0, int? nivelLlegado = null, bool registrarRecord = true)
+    public Salvacion(Action<Escena> cambiarEscena, int puntaje = 0, int? nivelLlegado = null, bool registrarRecord = true, bool fastTrack = false, DetalleRecord detalle = null)
     {
         _cambiarEscena = cambiarEscena;
         _nivelLlegado = nivelLlegado;
         _registrarRecord = registrarRecord;
+        _fastTrack = fastTrack;
+        _detalle = detalle;
         _puntajeFinal = Math.Clamp(puntaje, 0, EstadoPuntaje.PuntajeMaximo);
         _puntaje = _puntajeFinal.ToString("D8");
     }
@@ -76,7 +80,7 @@ public sealed class Salvacion : Escena
         {
             _terminado = true;
             _cambiarEscena(_registrarRecord
-                ? new RegistrarPuntaje(_cambiarEscena, _puntajeFinal, _fechaEscape, _nivelLlegado)
+                ? new RegistrarPuntaje(_cambiarEscena, _puntajeFinal, _fechaEscape, _nivelLlegado, _fastTrack, _detalle)
                 : new Inicio(_cambiarEscena, animarEntrada: true));
         }
     }

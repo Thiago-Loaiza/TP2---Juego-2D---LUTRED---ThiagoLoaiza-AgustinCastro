@@ -4,7 +4,7 @@ using System.Globalization;
 
 namespace _1.Progression;
 
-public enum TipoParry { Duck, Zorak, JarJar, Lanza, Shame, Delusion, Dupe, Demonio }
+public enum TipoParry { Duck, Zorak, JarJar, Lanza, Shame, Delusion, Dupe, Demonio, Monolith }
 
 public sealed record DefinicionRango(string Nombre, string Audio, double Multiplicador, double Umbral);
 
@@ -151,6 +151,9 @@ public sealed class EstadoPuntaje
                 break;
             case TipoParry.Demonio:
                 Sumar("PARRY DEMONIO", 200);
+                break;
+            case TipoParry.Monolith:
+                Sumar("PARRY MONOLITH", 350);
                 break;
         }
         if (automatico) Sumar("AUTO-PARRY", 25);

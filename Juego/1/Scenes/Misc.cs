@@ -86,7 +86,7 @@ public sealed class Misc : Escena
     {
         Core.GraphicsDevice.Clear(Color.Black);
         var vista = Game1.VistaPartida;
-        float escala = Math.Min(vista.Width / 1280f, vista.Height / 720f);
+        float escala = ScreenManager.Nativo ? 0.85f : Math.Min(vista.Width / 1280f, vista.Height / 720f);
         var area = new Rectangle((int)(vista.Width * 0.5f - 550 * escala),
             (int)(vista.Height * 0.5f - 285 * escala + _desplazamiento),
             (int)(1100 * escala), (int)(480 * escala));

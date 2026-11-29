@@ -31,7 +31,7 @@ public sealed class ModalControles : IDisposable
     private bool _cerrando;
     public bool Abierto { get; private set; }
     private float Suave => _progreso * _progreso * (3f - 2f * _progreso);
-    private float Escala => Math.Min(Game1.VistaPartida.Width / 1280f,
+    private float Escala => ScreenManager.Nativo ? 0.85f : Math.Min(Game1.VistaPartida.Width / 1280f,
         Game1.VistaPartida.Height / 720f);
 
     public ModalControles()

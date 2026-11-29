@@ -14,10 +14,20 @@ namespace _1;
 
 public class Game1 : Core
 {
-    // true = ON: habilita H (correr), J (dash), B (volver), N (borrar) y Enter (pausa/salir del menu).
-    // false = OFF: conserva solamente los controles habituales del teclado.
-    public static bool Arcade = false;
-    public static bool FastTrack { get; set; }
+    // true = ON: controles Arcade y resolucion 800x600 (4:3 nativa).
+    // false = OFF: controles PC y presentacion original 1280x720.
+    public static bool Arcade = true;
+    private static bool _fastTrack, _hyperFastTrack;
+    public static bool FastTrack
+    {
+        get => _fastTrack;
+        set { _fastTrack = value; if (value) _hyperFastTrack = false; }
+    }
+    public static bool HyperFastTrack
+    {
+        get => _hyperFastTrack;
+        set { _hyperFastTrack = value; if (value) _fastTrack = false; }
+    }
 
     // true = ON: Jugar abre la eleccion. false = OFF: entra directamente a la partida.
     public static bool EmpezarConEleccion = false;
@@ -31,29 +41,22 @@ public class Game1 : Core
     private Escena _escenaActual;
     private RenderTarget2D _pantallaDupe;
     private RenderTarget2D _pantallaVirtual;
-    public const int AnchoPartida = 1280;
-    public const int AltoPartida = 720;
-    public static Viewport VistaPartida => new(0, 0, AnchoPartida, AltoPartida);
+    // Centro original del mundo, independiente del viewport de dibujo.
+    public const int AnchoPartida = ScreenManager.AnchoOriginal;
+    public const int AltoPartida = ScreenManager.AltoOriginal;
+    public static Viewport VistaPartida => ScreenManager.Vista;
     private static Matrix _ratonAVistaVirtual = Matrix.Identity;
-
-    private static Rectangle AreaPresentacion(int ancho, int alto)
-    {
-        float escala = System.Math.Min(ancho / (float)AnchoPartida, alto / (float)AltoPartida);
-        int anchoFinal = System.Math.Max(1, (int)System.Math.Round(AnchoPartida * escala));
-        int altoFinal = System.Math.Max(1, (int)System.Math.Round(AltoPartida * escala));
-        return new Rectangle((ancho - anchoFinal) / 2, (alto - altoFinal) / 2, anchoFinal, altoFinal);
-    }
 
     private void ActualizarCoordenadasRaton()
     {
         var pp = GraphicsDevice.PresentationParameters;
-        Rectangle area = AreaPresentacion(pp.BackBufferWidth, pp.BackBufferHeight);
+        Rectangle area = ScreenManager.AreaPresentacion(pp.BackBufferWidth, pp.BackBufferHeight);
         Rectangle ventana = Window.ClientBounds;
         float escalaX = pp.BackBufferWidth / (float)System.Math.Max(1, ventana.Width);
         float escalaY = pp.BackBufferHeight / (float)System.Math.Max(1, ventana.Height);
         _ratonAVistaVirtual = Matrix.CreateScale(escalaX, escalaY, 1f)
             * Matrix.CreateTranslation(-area.X, -area.Y, 0f)
-            * Matrix.CreateScale(AnchoPartida / (float)area.Width, AltoPartida / (float)area.Height, 1f);
+            * Matrix.CreateScale(ScreenManager.AnchoVirtual / (float)area.Width, ScreenManager.AltoVirtual / (float)area.Height, 1f);
         GumService.Default.Cursor.TransformMatrix = _ratonAVistaVirtual;
     }
 
@@ -76,7 +79,7 @@ public class Game1 : Core
     private int _fotogramasFps;
     private int _fps;
 
-    public Game1() : base("LUTRED", 1280, 720, false)
+    public Game1() : base("LUTRED", ScreenManager.AnchoVentana, ScreenManager.AltoVentana, false)
     {
     }
 
@@ -94,8 +97,8 @@ public class Game1 : Core
 
         GumService.Default.Initialize(this, DefaultVisualsVersion.V3);
         GumService.Default.ContentLoader.XnaContentManager = Content;
-        GumService.Default.CanvasWidth = AnchoPartida;
-        GumService.Default.CanvasHeight = AltoPartida;
+        GumService.Default.CanvasWidth = ScreenManager.AnchoVirtual;
+        GumService.Default.CanvasHeight = ScreenManager.AltoVirtual;
         ActualizarCoordenadasRaton();
         FrameworkElement.KeyboardsForUiControl.Add(GumService.Default.Keyboard);
         GumService.Default.Keyboard.RepeatDelay = System.TimeSpan.FromSeconds(_1.UI.RepeticionNavegacion.Demora);
@@ -122,8 +125,8 @@ public class Game1 : Core
         // Usar pantalla completa real a la resolucion actual del monitor, no una
         // ventana de 1280x720 maximizada por el controlador de escritorio.
         Graphics.HardwareModeSwitch = true;
-        Graphics.PreferredBackBufferWidth = completa ? pantalla.Width : AnchoPartida;
-        Graphics.PreferredBackBufferHeight = completa ? pantalla.Height : AltoPartida;
+        Graphics.PreferredBackBufferWidth = completa && !Arcade ? pantalla.Width : ScreenManager.AnchoVentana;
+        Graphics.PreferredBackBufferHeight = completa && !Arcade ? pantalla.Height : ScreenManager.AltoVentana;
         Graphics.IsFullScreen = completa;
         Graphics.ApplyChanges();
         Window.IsBorderless = completa;
@@ -210,7 +213,7 @@ public class Game1 : Core
             if (!controlesAbiertos && !(_escenaActual is Inicio menuControles && menuControles.ControlesAbiertos))
             {
                 // La lista desplazable gestiona su propio foco; Gum conserva el raton y el mando.
-                bool opcionesAbiertas = _escenaActual is Inicio menu && menu.OpcionesAbiertas;
+                bool opcionesAbiertas = (_escenaActual is Inicio menu && (menu.OpcionesAbiertas || Arcade)) || _escenaActual is Records;
                 if (opcionesAbiertas) FrameworkElement.KeyboardsForUiControl.Remove(GumService.Default.Keyboard);
                 try
                 {
@@ -235,7 +238,7 @@ public class Game1 : Core
     {
         Effect filtroDupe = (_escenaActual as Partida)?.FiltroDupe;
         // Toda la escena, incluida Gum, se compone a la misma resolucion que la ventana.
-        _pantallaVirtual ??= new RenderTarget2D(GraphicsDevice, AnchoPartida, AltoPartida);
+        _pantallaVirtual ??= new RenderTarget2D(GraphicsDevice, ScreenManager.AnchoVirtual, ScreenManager.AltoVirtual);
         GraphicsDevice.SetRenderTarget(_pantallaVirtual);
         GraphicsDevice.Clear(Color.Black);
         _escenaActual.Draw(gameTime);
@@ -249,7 +252,7 @@ public class Game1 : Core
         RenderTarget2D imagenFinal = _pantallaVirtual;
         if (filtroDupe != null)
         {
-            _pantallaDupe ??= new RenderTarget2D(GraphicsDevice, AnchoPartida, AltoPartida);
+            _pantallaDupe ??= new RenderTarget2D(GraphicsDevice, ScreenManager.AnchoVirtual, ScreenManager.AltoVirtual);
             GraphicsDevice.SetRenderTarget(_pantallaDupe);
             SpriteBatch.Begin(blendState: BlendState.Opaque, samplerState: SamplerState.PointClamp,
                 effect: filtroDupe);
@@ -263,7 +266,7 @@ public class Game1 : Core
         GraphicsDevice.Viewport = new Viewport(0, 0, pp.BackBufferWidth, pp.BackBufferHeight);
         GraphicsDevice.Clear(Color.Black);
         SpriteBatch.Begin(blendState: BlendState.Opaque, samplerState: SamplerState.PointClamp);
-        SpriteBatch.Draw(imagenFinal, AreaPresentacion(pp.BackBufferWidth, pp.BackBufferHeight), Color.White);
+        SpriteBatch.Draw(imagenFinal, ScreenManager.AreaPresentacion(pp.BackBufferWidth, pp.BackBufferHeight), Color.White);
         SpriteBatch.End();
     }
 

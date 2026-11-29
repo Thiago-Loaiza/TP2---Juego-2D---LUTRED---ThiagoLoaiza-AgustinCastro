@@ -48,12 +48,16 @@ public partial class Partida
             new Vector2(1f / ladrillos.Width, 1f / ladrillos.Height));
     }
 
-    private Rectangle AreaVisible()
+    private Rectangle AreaVisible() => AreaAlrededor(Game1.VistaPartida, _camara.Posicion);
+
+    // La IA conserva su area de referencia original aunque la camara muestre menos mundo.
+    private Rectangle AreaReferenciaEnemigos() => AreaAlrededor(new Viewport(0, 0, Game1.AnchoPartida, Game1.AltoPartida), _sinner.Position);
+
+    private static Rectangle AreaAlrededor(Viewport viewport, Vector2 centro)
     {
-        var viewport = Game1.VistaPartida;
         return new Rectangle(
-            (int)MathF.Floor(_camara.Posicion.X - viewport.Width * 0.5f),
-            (int)MathF.Floor(_camara.Posicion.Y - viewport.Height * 0.5f),
+            (int)MathF.Floor(centro.X - viewport.Width * 0.5f),
+            (int)MathF.Floor(centro.Y - viewport.Height * 0.5f),
             viewport.Width + 1, viewport.Height + 1);
     }
 }

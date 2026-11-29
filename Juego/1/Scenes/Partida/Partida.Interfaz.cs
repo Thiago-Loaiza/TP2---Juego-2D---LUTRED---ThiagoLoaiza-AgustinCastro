@@ -30,6 +30,7 @@ public partial class Partida
     private const float DuracionAvisoEscudo = 5f;
     private const float FundidoAvisoEscudo = 0.35f;
     private float _avisoEscudoRestante;
+    private float _avisoHyperRestante;
     private string _enemigoEscudoRoto;
 
     private void MostrarAvisoEscudoRoto(string enemigo)
@@ -71,6 +72,34 @@ public partial class Partida
         Core.SpriteBatch.DrawString(_fuenteContador, _enemigoEscudoRoto,
             new Vector2(xCausa + _fuenteContador.MeasureString(causa).X * escalaTexto, segundaY),
             Color.Red * alfa, 0f, Vector2.Zero, escalaTexto, SpriteEffects.None, 0f);
+    }
+
+    private void DibujarAvisoHyper()
+    {
+        if (_avisoHyperRestante <= 0f || _avisoEscudoRestante > 0f) return;
+        Viewport viewport = Game1.VistaPartida;
+        float escala = Math.Min(viewport.Width / 1280f, viewport.Height / 720f);
+        float edad = DuracionAvisoEscudo - _avisoHyperRestante;
+        float entrada = MathHelper.SmoothStep(0f, 1f, MathHelper.Clamp(edad / FundidoAvisoEscudo, 0f, 1f));
+        float salida = MathHelper.SmoothStep(0f, 1f, MathHelper.Clamp(_avisoHyperRestante / FundidoAvisoEscudo, 0f, 1f));
+        float transicion = entrada * salida;
+        float alfa = 0.8f * transicion;
+        const string titulo = "HYPER Fast Track terminado";
+        const string mensaje = "Catalogo completo. Progresion normal.";
+        float anchoTexto = Math.Max(_fuenteContador.MeasureString(titulo).X, _fuenteContador.MeasureString(mensaje).X);
+        float escalaTexto = Math.Min(0.85f * escala, (viewport.Width - 96f * escala) / anchoTexto);
+        float ancho = anchoTexto * escalaTexto + 64f * escala;
+        float alto = (_fuenteContador.LineSpacing * 2f + 8f) * escalaTexto + 28f * escala;
+        float y = viewport.Height - 110f * escala - alto + (1f - transicion) * 22f * escala;
+        var area = new Rectangle((int)((viewport.Width - ancho) / 2f), (int)y, (int)ancho, (int)alto);
+        _marcoAvisoEscudo.Draw(Core.SpriteBatch, area, edad, escala * 0.65f, alfa);
+        Vector2 centro = new(area.Center.X, area.Center.Y);
+        Core.SpriteBatch.DrawString(_fuenteContador, titulo,
+            centro + new Vector2(0f, -(_fuenteContador.LineSpacing + 4f) * escalaTexto),
+            Color.LightSkyBlue * alfa, 0f, new Vector2(_fuenteContador.MeasureString(titulo).X * 0.5f, 0f), escalaTexto, SpriteEffects.None, 0f);
+        Core.SpriteBatch.DrawString(_fuenteContador, mensaje,
+            centro + new Vector2(0f, 4f * escalaTexto), Color.White * alfa, 0f,
+            new Vector2(_fuenteContador.MeasureString(mensaje).X * 0.5f, 0f), escalaTexto, SpriteEffects.None, 0f);
     }
 
     private void CrearInterfazDerrota()

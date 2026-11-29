@@ -164,7 +164,8 @@ public partial class Partida
         _sinner.ParryBloqueado = false;
         _sinner.MultiplicadorVelocidadExterno = (_recompensaFellDoor ? 1.2f : 1f) * MultiplicadorOrbes;
         _sinner.Update(tiempo, _obstaculos);
-        _camara.Seguir(_sinner.Position);
+        _camara.Seguir(_sinner.Position, _sinner.Colision.Centro - anterior,
+            segundos, OpcionesJuego.CamaraAnticipada);
         ActualizarShame(tiempo, anterior);
         if (_derrotado) return;
         _supervivenciaFellDoor = Math.Max(0, _supervivenciaFellDoor - segundos);

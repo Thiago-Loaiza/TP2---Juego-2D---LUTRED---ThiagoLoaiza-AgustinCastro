@@ -46,6 +46,8 @@ public class Sinner
     private KeyboardState _tecladoAnterior;
     private bool _correrAlternado;
     private bool _haciendoParry;
+    private bool _parryManualExitoso;
+    public bool ParryFallidoEsteFrame { get; private set; }
     private double _parryRestante;
     private const double SegundosPorFrameParry = 0.05;
     private const float Velocidad = 220f;
@@ -68,6 +70,10 @@ public class Sinner
     private bool _sombraCalizPreparada;
     private AnimatedSprite _avisoPrecipitacion;
     private float _recargaPrecipitacion;
+    private const float DuracionBuffPrecipitacion = 3.5f;
+    private float _buffPrecipitacionRestante;
+    private bool _precipitacionAprovechada;
+    private float MultiplicadorPrecipitacion => _buffPrecipitacionRestante > 0f ? 1.15f : 1f;
     public bool PuedeAvisarPrecipitacion => _avisoPrecipitacion != null && _recargaPrecipitacion <= 0f
         && !DashActivo && !_estadoEscudo.Invulnerable && !PuedeParrear;
     public const float HorizontePrecipitacion = 0.45f;
@@ -75,7 +81,8 @@ public class Sinner
     public void AvisarPrecipitacion()
     {
         if (!PuedeAvisarPrecipitacion) return;
-        _recargaPrecipitacion = 10f;
+        _recargaPrecipitacion = 8f;
+        _precipitacionAprovechada = false;
         _avisoPrecipitacion.Animation = _avisoPrecipitacion.Animation;
     }
 
@@ -347,6 +354,7 @@ public class Sinner
         bool dashPresionado = (teclado.IsKeyDown(Keys.Q) && _tecladoAnterior.IsKeyUp(Keys.Q))
             || (Game1.Arcade && teclado.IsKeyDown(Keys.J) && _tecladoAnterior.IsKeyUp(Keys.J));
         ParryIniciadoEsteFrame = false;
+        ParryFallidoEsteFrame = false;
 
         bool parryPresionado = teclado.IsKeyDown(Keys.Space)
             && _tecladoAnterior.IsKeyUp(Keys.Space);
@@ -366,6 +374,7 @@ public class Sinner
             _parryRestante -= gameTime.ElapsedGameTime.TotalSeconds;
             if (_parryRestante <= 0)
             {
+                ParryFallidoEsteFrame = !_parryManualExitoso;
                 Mejoras.Dominio.FinalizarParryManual();
                 _haciendoParry = false;
             }
@@ -374,6 +383,7 @@ public class Sinner
         if (parryPresionado && !_haciendoParry && !ParryBloqueado)
         {
             Mejoras.Dominio.ComenzarParryManual();
+            _parryManualExitoso = false;
             ParryIniciadoEsteFrame = true;
             _haciendoParry = true;
             _parryRestante = SegundosPorFrameParry * 5 + Mejoras.ExtraParry;
@@ -410,10 +420,10 @@ public class Sinner
             _tiempoCaliz = Math.Min(10f, _tiempoCaliz + segundos);
         }
         _direccionCaliz = direccion;
-        float velocidadCaminata = Velocidad * Mejoras.MultiplicadorVelocidad;
+        float velocidadCaminata = Velocidad * Mejoras.MultiplicadorVelocidad * MultiplicadorPrecipitacion;
         float bonusCaliz = EtapaCaliz * 0.1f;
         Vector2 velocidadObjetivo = direccion * Velocidad * (Mejoras.MultiplicadorVelocidad + bonusCaliz)
-            * (corriendo ? MultiplicadorSprint : 1f) * MultiplicadorVelocidadExterno;
+            * (corriendo ? MultiplicadorSprint : 1f) * MultiplicadorVelocidadExterno * MultiplicadorPrecipitacion;
 
         if (dashPresionado && _aureolaDivina != null && _recargaDash <= 0f && !DashActivo)
         {
@@ -421,7 +431,7 @@ public class Sinner
             _dashRestante = 0.2f;
             _recargaDash = 2f;
             _velocidadDash = Velocidad * (Mejoras.MultiplicadorVelocidad + bonusCaliz)
-                * MultiplicadorSprint * MultiplicadorVelocidadExterno * 3f;
+                * MultiplicadorSprint * MultiplicadorVelocidadExterno * MultiplicadorPrecipitacion * 3f;
             DashActivo = true;
             _spriteDash.Animation = _spriteDash.Animation;
         }
@@ -573,6 +583,7 @@ public class Sinner
     public void Draw(SpriteBatch spriteBatch)
     {
         DibujarSombrasFellDoor(spriteBatch);
+        DibujarPulsoPrecipitacion(spriteBatch);
         if (_efectoPaz != null)
         {
             _efectoPaz.Position = Position;
@@ -633,8 +644,27 @@ public class Sinner
 
     }
 
+    private void DibujarPulsoPrecipitacion(SpriteBatch spriteBatch)
+    {
+        if (_buffPrecipitacionRestante <= 0f) return;
+        AnimatedSprite sprite = DashActivo && _spriteDash != null ? _spriteDash : _sprite;
+        TextureRegion cuadro = sprite.Region;
+        if (!DashActivo && _haciendoParry && _parryMovimiento.TryGetValue(_animacionActual, out Animation parry))
+        {
+            double duracion = SegundosPorFrameParry * 5 + Mejoras.ExtraParry;
+            double progresoParry = Math.Clamp(1 - _parryRestante / duracion, 0, 1);
+            cuadro = parry.Frames[Math.Min(parry.Frames.Count - 1, (int)(progresoParry * parry.Frames.Count))];
+        }
+        float edad = DuracionBuffPrecipitacion - _buffPrecipitacionRestante;
+        float progreso = (edad / 0.45f) % 1f;
+        float alfa = 0.20f * (1f - progreso) * Math.Min(1f, _buffPrecipitacionRestante / 0.2f);
+        spriteBatch.Draw(cuadro.Texture, Position, cuadro.Bounds, Color.Black * alfa,
+            sprite.Rotation, sprite.Origin, sprite.Scale * (1.04f + progreso * 0.10f), _sprite.Effects, sprite.LayerDepth);
+    }
+
     public void ActualizarEscudo(GameTime gameTime)
     {
+        _buffPrecipitacionRestante = Math.Max(0f, _buffPrecipitacionRestante - (float)gameTime.ElapsedGameTime.TotalSeconds);
         if (_recargaPrecipitacion > 0f)
         {
             _recargaPrecipitacion = Math.Max(0f, _recargaPrecipitacion - (float)gameTime.ElapsedGameTime.TotalSeconds);
@@ -668,6 +698,12 @@ public class Sinner
         bool auraActiva = AutoparryActivo;
         if (!automatico)
         {
+            if (_haciendoParry) _parryManualExitoso = true;
+            if (_avisoPrecipitacion != null && _recargaPrecipitacion > 0f && !_avisoPrecipitacion.IsFinished && !_precipitacionAprovechada)
+            {
+                _precipitacionAprovechada = true;
+                _buffPrecipitacionRestante = DuracionBuffPrecipitacion;
+            }
             Mejoras.Dominio.RegistrarParryManualExitoso(Mejoras.Cantidad("Dominio"));
         }
         if (!auraActiva && AutoparryActivo && _auraDominio != null)
@@ -676,6 +712,11 @@ public class Sinner
         }
         Core.Audio.StopSoundEffect(_sonidoParryExitoso);
         Core.Audio.PlaySoundEffect(_sonidoParryExitoso);
+    }
+
+    public void ConfirmarContactoParryManual()
+    {
+        if (_haciendoParry) _parryManualExitoso = true;
     }
 
     public void DetenerSonidos()

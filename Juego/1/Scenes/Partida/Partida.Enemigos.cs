@@ -27,6 +27,8 @@ public partial class Partida
     private Zorak _zorak;
     private ErosionBird _erosionBird;
     private readonly List<Delusion> _delusions = new();
+    private readonly int _cantidadMonolith;
+    private readonly List<Monolith> _monoliths = new();
     private TooManyParries _tooManyParries;
     private int _tandaLanzas;
 
@@ -98,9 +100,12 @@ public partial class Partida
             }
         }
 
+        int parrysJabalinaAntes = _sinner.Jabalina?.ParrysRealizados ?? 0;
         ResultadoErosionBird resultadoBird = _erosionBird?.Update(gameTime, _sinner,
             centroAnteriorSinner, Game1.VistaPartida, _zorak?.AreaOcupada ?? Rectangle.Empty)
             ?? ResultadoErosionBird.Nada;
+        if (_erosionBird != null && _erosionBird.ParrysEsteFrame > (_sinner.Jabalina?.ParrysRealizados ?? 0) - parrysJabalinaAntes)
+            _sinner.ConfirmarContactoParryManual();
         if (_erosionBird != null && _tandaLanzas != _erosionBird.TandaActual)
         {
             _tandaLanzas = _erosionBird.TandaActual;
@@ -108,25 +113,26 @@ public partial class Partida
         }
         if (resultadoBird == ResultadoErosionBird.Parreado)
         {
-            bool automatico = !_sinner.HaciendoParry;
+            int conJabalina = (_sinner.Jabalina?.ParrysRealizados ?? 0) - parrysJabalinaAntes;
             for (int i = 0; i < _erosionBird.ParrysEsteFrame; i++)
-                RegistrarParry(TipoParry.Lanza, _erosionBird, automatico);
+                RegistrarParry(TipoParry.Lanza, _erosionBird, !_sinner.HaciendoParry || i < conJabalina);
             if (_erosionBird.TandaParreadaEsteFrame) Puntaje.RegistrarBadBird();
         }
         else if (resultadoBird == ResultadoErosionBird.Golpe)
         {
             if (Perder("Erosion Bird")) return;
         }
-        Rectangle areaVisible = AreaVisible();
+        Rectangle areaVisible = AreaReferenciaEnemigos();
         for (int i = 0; i < _jarJars.Count; i++)
         {
+            parrysJabalinaAntes = _sinner.Jabalina?.ParrysRealizados ?? 0;
             ResultadoJarJar resultadoJarJar = _jarJars[i].Update(gameTime,
                 _sinner.Colision.Centro, _sinner.VelocidadActual, _sinner.PuedeParrear,
                 areaVisible, _posicionesLibres, _sinner.DashActivo, _sinner.Jabalina);
             if (_jarJars[i].PeligroInminente) _sinner.AvisarPrecipitacion();
             if (resultadoJarJar == ResultadoJarJar.Parreado)
             {
-                RegistrarParry(TipoParry.JarJar, _jarJars[i], !_sinner.HaciendoParry);
+                RegistrarParry(TipoParry.JarJar, _jarJars[i], !_sinner.HaciendoParry || (_sinner.Jabalina?.ParrysRealizados ?? 0) > parrysJabalinaAntes);
             }
             else if (resultadoJarJar == ResultadoJarJar.Golpe)
             {
@@ -136,13 +142,16 @@ public partial class Partida
 
         foreach (Delusion delusion in _delusions)
         {
+            parrysJabalinaAntes = _sinner.Jabalina?.ParrysRealizados ?? 0;
             ResultadoDelusion resultadoDelusion = delusion.Update(gameTime, _sinner,
-                centroAnteriorSinner, _posicionesLibres);
+                centroAnteriorSinner, _posicionesLibres, _delusions);
+            if (delusion.ParrysEsteFrame > (_sinner.Jabalina?.ParrysRealizados ?? 0) - parrysJabalinaAntes)
+                _sinner.ConfirmarContactoParryManual();
             if (resultadoDelusion == ResultadoDelusion.Parreado)
             {
-                bool automatico = !_sinner.HaciendoParry;
+                int conJabalina = (_sinner.Jabalina?.ParrysRealizados ?? 0) - parrysJabalinaAntes;
                 for (int i = 0; i < delusion.ParrysEsteFrame; i++)
-                    RegistrarParry(TipoParry.Delusion, delusion, automatico);
+                    RegistrarParry(TipoParry.Delusion, delusion, !_sinner.HaciendoParry || i < conJabalina);
             }
             else if (resultadoDelusion == ResultadoDelusion.Golpe)
             {
@@ -150,16 +159,25 @@ public partial class Partida
             }
         }
 
+        foreach (Monolith monolith in _monoliths)
+        {
+            ResultadoMonolith resultado = monolith.Update(gameTime, _sinner, _camara.Posicion);
+            if (resultado == ResultadoMonolith.Parreado || resultado == ResultadoMonolith.ParreadoJabalina)
+                RegistrarParry(TipoParry.Monolith, monolith, resultado == ResultadoMonolith.ParreadoJabalina || !_sinner.HaciendoParry);
+            else if (resultado == ResultadoMonolith.Golpe && Perder("Monolith")) return;
+        }
+
         if (!_derrotado && _faseEntrada == FaseEntrada.Jugando)
         {
             foreach (Dupe dupe in _dupes)
             {
+                parrysJabalinaAntes = _sinner.Jabalina?.ParrysRealizados ?? 0;
                 ResultadoDupe resultado = dupe.Update(gameTime, _sinner, centroAnteriorSinner,
                     _efectoDupe.PuedeRecibirEfecto);
                 if (resultado == ResultadoDupe.Contacto)
                     _efectoDupe.IntentarAplicar();
                 else if (resultado == ResultadoDupe.Parreado)
-                    RegistrarParry(TipoParry.Dupe, dupe, !_sinner.HaciendoParry);
+                    RegistrarParry(TipoParry.Dupe, dupe, !_sinner.HaciendoParry || (_sinner.Jabalina?.ParrysRealizados ?? 0) > parrysJabalinaAntes);
             }
             _sinner.ControlesInvertidos = _efectoDupe.Activo;
             RecogerOrbes(centroAnteriorSinner);
@@ -254,6 +272,7 @@ public partial class Partida
         _shame?.DetenerSonidos();
         _erosionBird?.DetenerSonidos();
         foreach (Delusion delusion in _delusions) delusion.DetenerSonidos();
+        foreach (Monolith monolith in _monoliths) monolith.DetenerSonidos();
         _tooManyParries?.DetenerSonidos();
         Core.Audio.StopSoundEffect(_avisoShame);
         for (int i = 0; i < _dukes.Count; i++)

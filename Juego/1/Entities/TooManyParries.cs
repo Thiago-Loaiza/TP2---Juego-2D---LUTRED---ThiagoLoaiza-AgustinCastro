@@ -14,11 +14,12 @@ public sealed class TooManyParries
     private const int TamanoFrame = 200;
     private const int CantidadFrames = 17;
     private const float SegundosPorFrame = 0.08f;
-    // Pulsaciones de la tecla de parry, acertadas o no, que lo invocan dentro de la ventana.
+    // Intentos manuales fallidos que lo invocan dentro de la ventana.
     private const int PulsacionesParaAparecer = 5;
     private const float VentanaParrys = 3f;
     private const float DuracionPresencia = 5f;
     private const float DuracionBloqueo = 5f;
+    private const float DuracionBloqueoPaz = 3f;
     public const float MultiplicadorVelocidad = 0.8f;
     private const float DuracionFundido = 0.3f;
     private const float Margen = 24f;
@@ -60,7 +61,8 @@ public sealed class TooManyParries
             _sonidosCadena[i] = Core.Audio.CreateSoundEffectInstance(sonido, volume: 0.65f);
 
         // Viñeta eliptica: el centro permanece limpio incluso durante el bloqueo.
-        const int ancho = 320, alto = 180;
+        int ancho = ScreenManager.Nativo ? 240 : 320;
+        const int alto = 180;
         _vineta = new Texture2D(Core.GraphicsDevice, ancho, alto);
         var pixeles = new Color[ancho * alto];
         for (int y = 0; y < alto; y++)
@@ -75,7 +77,7 @@ public sealed class TooManyParries
         _vineta.SetData(pixeles);
     }
 
-    public void RegistrarPulsacion(bool pazActiva)
+    public void RegistrarFallo(bool pazActiva)
     {
         if (Activo)
         {
@@ -83,7 +85,7 @@ public sealed class TooManyParries
             ContadorParrys++;
             if (ContadorParrys >= LimiteParrys)
             {
-                _duracion = _tiempoActivo + DuracionBloqueo;
+                _duracion = _tiempoActivo + (pazActiva ? DuracionBloqueoPaz : DuracionBloqueo);
                 CompletarCadenas();
             }
             else
@@ -242,7 +244,8 @@ public sealed class TooManyParries
         float alfa = AlfaPresencia;
         int frame = (int)(_tiempoActivo / SegundosPorFrame) % CantidadFrames;
         // Anclado a la esquina superior derecha, sin importar el tamano de la ventana.
-        Vector2 posicion = new(viewport.Width - (Margen + TamanoFrame) * escala, Margen * escala);
+        float y = ScreenManager.Nativo && OpcionesJuego.MostrarFps ? 55f : Margen * escala;
+        Vector2 posicion = new(viewport.Width - (Margen + TamanoFrame) * escala, y);
         spriteBatch.Draw(_textura, posicion, new Rectangle(frame * TamanoFrame, 0, TamanoFrame, TamanoFrame),
             Color.White * alfa, 0f, Vector2.Zero, escala, SpriteEffects.None, 0f);
         string numero = ContadorParrys.ToString();

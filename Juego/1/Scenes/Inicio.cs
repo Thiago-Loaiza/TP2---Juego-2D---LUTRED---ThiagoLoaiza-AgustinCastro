@@ -23,6 +23,7 @@ public class Inicio : Escena
     private BotonAnimado _botonMusica;
     private BotonAnimado _botonCreditos;
     private BotonAnimado _botonControles;
+    private BotonAnimado _botonSalir, _botonMisc;
     private ModalControles _controles;
     public bool ControlesAbiertos => _controles?.Abierto == true;
     public void CerrarControles() => _controles?.Cerrar();
@@ -32,8 +33,15 @@ public class Inicio : Escena
     private Panel _panelOpciones;
     private SpriteFont _fuenteOpciones;
     private MarcoNinePatchAnimado _marcoAvisoArcade;
-    private AnimatedSprite _iconoAvisoArcade;
     private float _tiempoAvisoArcade;
+    private static bool _controlesArcadeVistos;
+    private const float DuracionMantenerControles = 2.5f;
+    private static readonly Keys[] BotonesArcade = { Keys.Space, Keys.H, Keys.J, Keys.B, Keys.N, Keys.M };
+    private Keys? _botonMantenido;
+    private float _tiempoMantenerControles;
+    private bool _bloquearHastaSoltar;
+    private bool _aceptarPendiente;
+    private readonly RepeticionNavegacion _verticalArcade = new(), _horizontalArcade = new();
     private const float DuracionFase = 0.28f;
     private const float DesplazamientoTransicion = 90f;
     private bool _enTransicion;
@@ -85,12 +93,6 @@ public class Inicio : Escena
         if (Game1.Arcade)
         {
             _marcoAvisoArcade = new MarcoNinePatchAnimado(Content.Load<Texture2D>("Sprites/UI/Cuadro-Sheet"), 9);
-            Texture2D hoja = Content.Load<Texture2D>("Sprites/UI/Buttons/Buttons_50x50/ButtonQUE-Sheet");
-            var cuadros = new List<TextureRegion>();
-            for (int x = 0; x < hoja.Width; x += 50)
-                cuadros.Add(new TextureRegion(hoja, x, 0, 50, 50));
-            _iconoAvisoArcade = new AnimatedSprite(new Animation(cuadros, TimeSpan.FromSeconds(0.12)))
-            { Origin = new Vector2(25f), Scale = new Vector2(0.8f) };
         }
         _hojaBoton = Content.Load<Texture2D>("Sprites/UI/Buttons/Button-Sheet");
         _hojaCreditos = Content.Load<Texture2D>("Sprites/UI/Buttons/Buttons_50x50/Button-Credits-Sheet");
@@ -129,13 +131,26 @@ public class Inicio : Escena
         _botonMusica = AgregarBotonInferior(panel,
             OpcionesJuego.SilenciarMusica ? _hojaMusicaSilenciada : _hojaMusica, -210);
         _botonMusica.Click += CambiarMusica;
-        AgregarBotonInferior(panel, _hojaMisc, -148).Click += AbrirMisc;
+        _botonMisc = AgregarBotonInferior(panel, _hojaMisc, -148);
+        _botonMisc.Click += AbrirMisc;
         _botonCreditos = AgregarBotonInferior(panel, _hojaCreditos, -86);
         _botonCreditos.Click += AbrirCreditos;
         _botonControles = AgregarBotonInferior(panel,
             Content.Load<Texture2D>("Sprites/UI/Buttons/Buttons_50x50/ButtonQUE-Sheet"), -24, 6);
         _botonControles.Click += AbrirControles;
         _controles = new ModalControles();
+        if (Game1.Arcade)
+        {
+            _botonSalir = new BotonAnimado(_hojaBoton, 400, 200, 9,
+                TimeSpan.FromSeconds(0.12), new Rectangle(32, 32, 336, 136))
+            { Text = "Salir", Width = 150, Height = 60 };
+            _botonSalir.Anchor(Anchor.BottomLeft);
+            _botonSalir.X = 24;
+            _botonSalir.Y = -24;
+            _botonSalir.Click += SalirArcade;
+            panel.AddChild(_botonSalir);
+            _botones.Add(_botonSalir);
+        }
 
         _panelOpciones = new Panel();
         _panelOpciones.Dock(Dock.Fill);
@@ -151,6 +166,12 @@ public class Inicio : Escena
             boton.Opacidad = _opacidadInterfaz;
             boton.Update(new GameTime());
         }
+    }
+
+    private void SalirArcade(object sender, EventArgs args)
+    {
+        if (Game1.Arcade && !_enTransicion && !OpcionesAbiertas && !ControlesAbiertos)
+            Core.Instance.Exit();
     }
 
     private void AbrirOpciones(object sender, EventArgs args)
@@ -216,12 +237,98 @@ public class Inicio : Escena
     private void AbrirControles(object sender, EventArgs args)
     {
         if (_enTransicion || OpcionesAbiertas || ControlesAbiertos) return;
+        if (Game1.Arcade) _controlesArcadeVistos = true;
+        _bloquearHastaSoltar = true;
+        _aceptarPendiente = false;
+        _botonMantenido = null;
+        _tiempoMantenerControles = 0f;
         foreach (BotonAnimado boton in _botones)
         {
             boton.IsFocused = false;
             boton.IsEnabled = false;
         }
         _controles.Abrir();
+    }
+
+    private void ActualizarEntradaArcade(GameTime tiempo, KeyboardState teclado)
+    {
+        if (!Game1.Arcade) return;
+        bool habilitado = Core.Instance.IsActive && !_enTransicion && !OpcionesAbiertas && !ControlesAbiertos;
+        if (!habilitado)
+        {
+            _botonMantenido = null;
+            _tiempoMantenerControles = 0f;
+            _aceptarPendiente = false;
+            _verticalArcade.Reiniciar();
+            _horizontalArcade.Reiniciar();
+            return;
+        }
+        bool hayBoton = Array.Exists(BotonesArcade, tecla => teclado.IsKeyDown(tecla));
+        if (_bloquearHastaSoltar)
+        {
+            if (hayBoton) return;
+            _bloquearHastaSoltar = false;
+        }
+
+        if (_botonMantenido.HasValue && teclado.IsKeyUp(_botonMantenido.Value))
+        {
+            _botonMantenido = null;
+            _tiempoMantenerControles = 0f;
+        }
+        if (!_botonMantenido.HasValue)
+            foreach (Keys tecla in BotonesArcade)
+                if (teclado.IsKeyDown(tecla)) { _botonMantenido = tecla; break; }
+
+        if (teclado.IsKeyDown(Keys.Space) && _tecladoAnterior.IsKeyUp(Keys.Space)) _aceptarPendiente = true;
+        if (_botonMantenido.HasValue)
+        {
+            _tiempoMantenerControles = Math.Min(DuracionMantenerControles,
+                _tiempoMantenerControles + (float)tiempo.ElapsedGameTime.TotalSeconds);
+            if (_tiempoMantenerControles >= DuracionMantenerControles)
+            {
+                AbrirControles(this, EventArgs.Empty);
+                return;
+            }
+        }
+
+        int vertical = _verticalArcade.Update(tiempo, RepeticionNavegacion.Arriba(teclado), RepeticionNavegacion.Abajo(teclado), !hayBoton);
+        int horizontal = _horizontalArcade.Update(tiempo, RepeticionNavegacion.Izquierda(teclado), RepeticionNavegacion.Derecha(teclado), !hayBoton);
+        var superiores = new[] { _jugar, _opciones, _records };
+        var inferiores = new[] { _botonSalir, _botonMusica, _botonMisc, _botonCreditos, _botonControles };
+        BotonAnimado actual = _botones.Find(b => b.IsFocused && b != _volver) ?? _jugar;
+        int arriba = Array.IndexOf(superiores, actual), abajo = Array.IndexOf(inferiores, actual);
+        BotonAnimado nuevo = actual;
+        if (vertical != 0)
+        {
+            if (arriba >= 0)
+            {
+                if (vertical > 0) nuevo = arriba < 2 ? superiores[arriba + 1] : _botonMusica;
+                else if (arriba > 0) nuevo = superiores[arriba - 1];
+            }
+            else if (abajo >= 0 && vertical < 0) nuevo = _records;
+        }
+        if (horizontal != 0)
+        {
+            if (abajo >= 0) nuevo = inferiores[Math.Clamp(abajo + horizontal, 0, inferiores.Length - 1)];
+            else nuevo = horizontal < 0 ? _botonSalir : _botonMusica;
+        }
+        if (nuevo != actual || !actual.IsFocused)
+        {
+            foreach (BotonAnimado boton in _botones) boton.IsFocused = false;
+            nuevo.IsFocused = true;
+        }
+        // Confirmar al soltar Espacio: una pulsacion larga nunca activa el boton del menu.
+        bool aceptar = _aceptarPendiente && teclado.IsKeyUp(Keys.Space);
+        if (aceptar) _aceptarPendiente = false;
+        if (!aceptar && !(teclado.IsKeyDown(Keys.Enter) && _tecladoAnterior.IsKeyUp(Keys.Enter))) return;
+        if (nuevo == _jugar) Jugar(this, EventArgs.Empty);
+        else if (nuevo == _opciones) AbrirOpciones(this, EventArgs.Empty);
+        else if (nuevo == _records) AbrirRecords(this, EventArgs.Empty);
+        else if (nuevo == _botonSalir) SalirArcade(this, EventArgs.Empty);
+        else if (nuevo == _botonMusica) CambiarMusica(this, EventArgs.Empty);
+        else if (nuevo == _botonMisc) AbrirMisc(this, EventArgs.Empty);
+        else if (nuevo == _botonCreditos) AbrirCreditos(this, EventArgs.Empty);
+        else if (nuevo == _botonControles) AbrirControles(this, EventArgs.Empty);
     }
 
     private BotonAnimado AgregarBotonInferior(Panel panel, Texture2D hoja, float x, int cuadros = 9)
@@ -269,14 +376,13 @@ public class Inicio : Escena
         _fondoInicio.Update(gameTime);
         if (OpcionesAbiertas || ControlesAbiertos) _tiempoAvisoArcade = 0f;
         else _tiempoAvisoArcade += (float)gameTime.ElapsedGameTime.TotalSeconds;
-        _iconoAvisoArcade?.Update(gameTime);
         _titulo.Update(gameTime);
         if (_iniciarPrevia)
         {
             _tiempoTransicion += (float)gameTime.ElapsedGameTime.TotalSeconds;
             if (_tiempoTransicion >= DuracionOscurecimiento)
             {
-                var mejoras = new _1.Progression.EstadoMejoras(Game1.FastTrack);
+                var mejoras = new _1.Progression.EstadoMejoras(Game1.FastTrack, Game1.HyperFastTrack);
                 if (OpcionesJuego.SaltarPrologo) Previa.IniciarRun(_cambiarEscena, mejoras);
                 else _cambiarEscena(new Previa(_cambiarEscena, mejoras));
             }
@@ -290,6 +396,7 @@ public class Inicio : Escena
                 foreach (BotonAnimado boton in _botones) boton.IsEnabled = true;
                 _botonControles.IsFocused = true;
                 _tecladoAnterior = Keyboard.GetState();
+                _bloquearHastaSoltar = true;
             }
             return;
         }
@@ -348,6 +455,7 @@ public class Inicio : Escena
         _listaOpciones.Update(gameTime, AreaListaOpciones,
             OpcionesAbiertas && !_enTransicion, usarTab: true);
         var teclado = Keyboard.GetState();
+        ActualizarEntradaArcade(gameTime, teclado);
         if (OpcionesAbiertas && !_enTransicion)
         {
             _volver.IsFocused = _listaOpciones.ReanudarSeleccionado;
@@ -377,15 +485,20 @@ public class Inicio : Escena
         Core.GraphicsDevice.Clear(Color.Black);
         var viewport = Game1.VistaPartida;
         float escala = Math.Min(viewport.Width / 1280f, viewport.Height / 720f);
-        _titulo.Position = new Vector2(viewport.Width * 0.5f, viewport.Height * 0.5f - 210f * escala + _desplazamientoInterfaz);
-        _titulo.Scale = new Vector2(0.85f * escala);
+        float escalaTitulo = ScreenManager.Nativo ? 1f : escala;
+        _titulo.Position = new Vector2(viewport.Width * 0.5f, viewport.Height * 0.5f - 210f * escalaTitulo + _desplazamientoInterfaz);
+        _titulo.Scale = new Vector2(0.85f * escalaTitulo);
         _titulo.Color = Color.White * _opacidadInterfaz;
         // La fuente se genera grande y se reduce con filtrado lineal para suavizar sus bordes.
         Core.SpriteBatch.Begin(samplerState: OpcionesAbiertas ? SamplerState.LinearClamp : SamplerState.PointClamp);
         if (!OpcionesAbiertas)
         {
             _fondoInicio.Color = Color.White * _opacidadInterfaz;
-            _fondoInicio.Draw(Core.SpriteBatch);
+            if (ScreenManager.Nativo)
+                Core.SpriteBatch.Draw(_fondoInicio.Region.Texture, viewport.Bounds,
+                    ScreenManager.RecortarFondo(_fondoInicio.Region.Bounds), _fondoInicio.Color);
+            else
+                _fondoInicio.Draw(Core.SpriteBatch);
         }
         if (OpcionesAbiertas)
         {
@@ -396,7 +509,7 @@ public class Inicio : Escena
             _titulo.Draw(Core.SpriteBatch);
         }
         Core.SpriteBatch.End();
-        if (Game1.Arcade && !OpcionesAbiertas && !ControlesAbiertos && _marcoAvisoArcade != null)
+        if (Game1.Arcade && !_controlesArcadeVistos && !OpcionesAbiertas && !ControlesAbiertos && _marcoAvisoArcade != null)
             DibujarAvisoArcade();
         if (OpcionesAbiertas)
         {
@@ -418,13 +531,15 @@ public class Inicio : Escena
 
     private void DibujarAvisoArcade()
     {
-        const string mensaje = "Si eres nuevo checa el";
-        const int ancho = 340, alto = 82, margen = 8, margenInferior = 100;
+        string[] lineas = { "Para ver los controles,", "mantén pulsado uno de los", "seis botones durante 2,5 s." };
+        int ancho = ScreenManager.Nativo ? 300 : 340;
+        const int alto = 116, margen = 8, margenInferior = 100;
         const float entrada = 0.65f, demora = 0.25f, duracion = 25f;
         float salida = demora + entrada + duracion;
-        if (_tiempoAvisoArcade >= salida + entrada) return;
+        if (_tiempoAvisoArcade >= salida + entrada && _tiempoMantenerControles <= 0f) return;
         float progreso = MathHelper.SmoothStep(0f, 1f, Math.Clamp((_tiempoAvisoArcade - demora) / entrada, 0f, 1f))
             * (1f - MathHelper.SmoothStep(0f, 1f, Math.Clamp((_tiempoAvisoArcade - salida) / entrada, 0f, 1f)));
+        if (_tiempoMantenerControles > 0f) progreso = 1f;
         var area = new Rectangle(Game1.VistaPartida.Width - (int)((ancho + margen) * progreso),
             Game1.VistaPartida.Height - alto - margenInferior, ancho, alto);
         var batch = Core.SpriteBatch;
@@ -439,18 +554,21 @@ public class Inicio : Escena
         }
         _marcoAvisoArcade.Draw(batch, area, _tiempoAvisoArcade, 0.65f, _opacidadInterfaz);
         batch.End();
-        Vector2 medida = _fuenteOpciones.MeasureString(mensaje);
-        const float espacioIcono = 48f;
-        float escala = Math.Min(0.32f, (area.Width - 36f - espacioIcono) / medida.X);
-        float inicioX = area.Center.X - (medida.X * escala + espacioIcono) * 0.5f;
         batch.Begin(samplerState: SamplerState.LinearClamp);
-        batch.DrawString(_fuenteOpciones, mensaje, new Vector2(inicioX, area.Center.Y), Color.White * _opacidadInterfaz,
-            0f, new Vector2(0f, medida.Y * 0.5f), escala, SpriteEffects.None, 0f);
+        for (int i = 0; i < lineas.Length; i++)
+        {
+            Vector2 medida = _fuenteOpciones.MeasureString(lineas[i]);
+            float escala = Math.Min(0.30f, Math.Min((area.Width - 30f) / Math.Max(1f, medida.X), 24f / Math.Max(1f, medida.Y)));
+            batch.DrawString(_fuenteOpciones, lineas[i], new Vector2(area.Center.X, area.Top + 22 + i * 25), Color.White * _opacidadInterfaz,
+                0f, medida * 0.5f, escala, SpriteEffects.None, 0f);
+        }
         batch.End();
         batch.Begin(samplerState: SamplerState.PointClamp);
-        _iconoAvisoArcade.Position = new Vector2(inicioX + medida.X * escala + espacioIcono * 0.5f, area.Center.Y);
-        _iconoAvisoArcade.Color = Color.White * _opacidadInterfaz;
-        _iconoAvisoArcade.Draw(batch);
+        var pista = new Rectangle(area.X + 16, area.Bottom - 17, area.Width - 32, 7);
+        batch.Draw(_pixelFundido, pista, Color.White * (0.2f * _opacidadInterfaz));
+        int anchoAvance = (int)(pista.Width * Math.Clamp(_tiempoMantenerControles / DuracionMantenerControles, 0f, 1f));
+        if (anchoAvance > 0)
+            batch.Draw(_pixelFundido, new Rectangle(pista.X, pista.Y, anchoAvance, pista.Height), Color.White * _opacidadInterfaz);
         batch.End();
     }
 
@@ -486,6 +604,8 @@ public class Inicio : Escena
         _listaOpciones?.Dispose();
         if (_botonMusica != null) _botonMusica.Click -= CambiarMusica;
         if (_botonCreditos != null) _botonCreditos.Click -= AbrirCreditos;
+        if (_botonMisc != null) _botonMisc.Click -= AbrirMisc;
+        if (_botonSalir != null) _botonSalir.Click -= SalirArcade;
         if (_botonControles != null) _botonControles.Click -= AbrirControles;
         _controles?.Dispose();
         if (_volver != null) _volver.Click -= Volver;

@@ -159,7 +159,8 @@ public sealed class Previa : Escena
         Vector2 anterior = _sinner.Colision.Centro;
         _sinner.Update(gameTime);
         _sinner.LimitarAreaCircular(Centro, RadioRecinto);
-        _camara.Seguir(_sinner.Position);
+        _camara.Seguir(_sinner.Position, _sinner.Colision.Centro - anterior,
+            dt, OpcionesJuego.CamaraAnticipada);
         float distanciaPuerta = Vector2.Distance(_sinner.Colision.Centro, Puerta);
         ActualizarAcercamiento(distanciaPuerta);
         bool cerca = distanciaPuerta <= RadioApertura;

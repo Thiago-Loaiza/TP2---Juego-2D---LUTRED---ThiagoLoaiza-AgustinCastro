@@ -128,6 +128,7 @@ public partial class Partida
                 Rectangle visible = AreaVisible();
                 _decoraciones.DibujarPiso(Core.SpriteBatch, visible);
                 foreach (Delusion delusion in _delusions) delusion.DrawAvisos(Core.SpriteBatch);
+                foreach (Monolith monolith in _monoliths) monolith.DrawZona(Core.SpriteBatch);
                 DibujarPuertaFellDoor();
                 for (int i = 0; i < _jarJars.Count; i++)
                 {
@@ -149,6 +150,7 @@ public partial class Partida
                 _sinner.Draw(Core.SpriteBatch);
                 _decoraciones.DibujarVerticales(Core.SpriteBatch, visible, _sinner.Colision.Centro.Y, delante: true);
                 foreach (Delusion delusion in _delusions) delusion.DrawBolas(Core.SpriteBatch);
+                foreach (Monolith monolith in _monoliths) monolith.Draw(Core.SpriteBatch);
                 for (int i = 0; i < _dukes.Count; i++)
                 {
                     _dukes[i].Draw(Core.SpriteBatch);
@@ -190,7 +192,16 @@ public partial class Partida
             if (_sinner.Jabalina != null)
             {
                 string estado = _sinner.Jabalina.Recarga > 0 ? $"JABALINA: {Math.Ceiling(_sinner.Jabalina.Recarga)}s" : "JABALINA: LISTA";
-                Core.SpriteBatch.DrawString(_fuenteContador, estado, new Vector2(Game1.VistaPartida.Width - _fuenteContador.MeasureString(estado).X - 20, 70), Color.Gold);
+                if (ScreenManager.Nativo)
+                {
+                    float derecha = Game1.VistaPartida.Width - (_tooManyParries?.Activo == true ? 190f : 20f);
+                    float anchoTexto = _fuenteContador.MeasureString(estado).X;
+                    float escala = Math.Min(1f, (derecha - Game1.VistaPartida.Width * 0.5f - 55f) / anchoTexto);
+                    Core.SpriteBatch.DrawString(_fuenteContador, estado, new Vector2(derecha - anchoTexto * escala, 115),
+                        Color.Gold, 0f, Vector2.Zero, escala, SpriteEffects.None, 0f);
+                }
+                else
+                    Core.SpriteBatch.DrawString(_fuenteContador, estado, new Vector2(Game1.VistaPartida.Width - _fuenteContador.MeasureString(estado).X - 20, 70), Color.Gold);
             }
             _marcador.Draw(Game1.VistaPartida);
             Core.SpriteBatch.End();
@@ -205,6 +216,7 @@ public partial class Partida
                 _zorak?.Draw(Core.SpriteBatch, Game1.VistaPartida);
             }
             DibujarAvisoEscudoRoto();
+            DibujarAvisoHyper();
             Core.SpriteBatch.End();
         }
     }

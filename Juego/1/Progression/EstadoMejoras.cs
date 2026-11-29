@@ -14,10 +14,10 @@ public sealed class EstadoMejoras
         new("PiezAgiles", "Pies agiles", "+30% de velocidad de movimiento.", 0, 2, true),
         new("TipoDuro", "Tipo duro", "+0,1 s de ventana de parry.\n+15% al radio del parry por acumulacion.", 0, 2, true),
         new("Dominio", "Dominio", "3 parrys manuales exitosos seguidos otorgan 5 s de autoparry.\nEl aura parpadea en los ultimos 2 s.\nRecarga: 15 segundos.", 0, 2, true),
-        new("Precipitacion", "Precipitacion", "Un indicador avisa de una posible colision mortal.\nRecarga: 10 segundos.", 0, 1, true),
-        new("GranJabalina", "Gran jabalina", "E: lanza una jabalina dorada que parrea todo a su paso.\nRecarga: 30 segundos.", 8, 1, true),
+        new("Precipitacion", "Precipitacion", "Un indicador avisa de una posible colision mortal.\nUn parry durante el aviso otorga +15% de velocidad por 3,5 s.\nRecarga: 8 segundos.", 0, 1, true),
+        new("GranJabalina", "Gran jabalina", "E: lanza una jabalina dorada que parrea todo a su paso.\nRecarga: 20 segundos.", 8, 1, true),
         new("OrbesEfectivos", "Orbes efectivos", "Los orbes son un 20% mas grandes. Al recogerlos\notorgan +20% de velocidad durante 5 s, decreciendo\nprogresivamente hasta un maximo acumulado de +60%.", 8, 1, true),
-        new("Paz", "Paz", "Zorak: +0,5 s de piedad al abrir los ojos.\nTooManyParries: bloquea al llegar a 5, en vez de 3.\nErosion Bird: 2 lanzas menos y ataques\nun 20% menos frecuentes.", 8, 1, true),
+        new("Paz", "Paz", "Zorak: +0,5 s de piedad al abrir los ojos.\nTooManyParries: bloquea por 3 s tras 5 parrys fallidos.\nErosion Bird: 2 lanzas menos y ataques\nun 20% menos frecuentes.", 8, 1, true),
         new("FellDoor", "FellDoor", "Una puerta por piso: quedate quieto cerca 1,5 s.\nSobrevivi 10 s entre demonios parriables para volver.\nOtorga +20% de velocidad durante el piso y recoge\nel 50% de los orbes restantes, redondeando hacia arriba.\nEl reloj sigue corriendo y SHAME puede entrar.", 8, 1, true),
         new("AureolaDivina", "Aureola divina", "+15% de velocidad. Q: dash de 0,2 s hacia el movimiento\no la ultima direccion, a triple velocidad de correr.\nAtraviesa enemigos e ignora sus golpes y efectos.\nLas paredes lo bloquean. Recarga: 2 segundos.", 12, 1, true),
         new("TETUTRED", "TETUTRED", "+20% de velocidad, aceleracion instantanea y sin inercia.", 12, 1, true),
@@ -26,10 +26,28 @@ public sealed class EstadoMejoras
     };
     private readonly Dictionary<string, int> _acumulaciones = new();
     public bool FastTrack { get; }
-    public EstadoMejoras(bool fastTrack = false) => FastTrack = fastTrack;
-    public int SiguienteNivel(int nivel) => FastTrack && nivel < 16
-        ? (nivel == 1 ? 4 : Math.Min(16, nivel + 4)) : nivel + 1;
-    public bool NivelAcelerado(int nivel) => FastTrack && (nivel == 4 || nivel == 8 || nivel == 12);
+    public bool HyperFastTrack { get; }
+    private bool _avisoHyperPendiente;
+    public bool CatalogoCompleto => Array.TrueForAll(Catalogo,
+        mejora => !mejora.Implementada || Cantidad(mejora.Id) >= mejora.Maximo);
+    public bool HyperActivo => HyperFastTrack && !CatalogoCompleto;
+    public EstadoMejoras(bool fastTrack = false, bool hyperFastTrack = false)
+    {
+        FastTrack = fastTrack || hyperFastTrack;
+        HyperFastTrack = hyperFastTrack;
+    }
+    public bool AceleraDesde(int nivel) => HyperFastTrack ? HyperActivo : FastTrack && nivel < 16;
+    public int SiguienteNivel(int nivel) => AceleraDesde(nivel)
+        ? (nivel == 1 ? 4 : HyperFastTrack ? nivel + 4 : Math.Min(16, nivel + 4)) : nivel + 1;
+    public bool NivelAcelerado(int nivel) => HyperFastTrack
+        ? HyperActivo && nivel >= 4 && nivel % 4 == 0
+        : FastTrack && (nivel == 4 || nivel == 8 || nivel == 12);
+    public bool ConsumirAvisoHyper()
+    {
+        bool pendiente = _avisoHyperPendiente;
+        _avisoHyperPendiente = false;
+        return pendiente;
+    }
     public int OrbesNivel(int nivel) => NivelAcelerado(nivel)
         ? Math.Min(EstadoExpansion.OrbesMaximos, (int)Math.Ceiling(Expansion.ObjetivoOrbes * 1.25))
         : Expansion.ObjetivoOrbes;
@@ -42,6 +60,8 @@ public sealed class EstadoMejoras
     public EstadoExpansion Expansion { get; } = new();
     public HashSet<string> DescripcionesVistas { get; } = new();
     public int Cantidad(string id) => _acumulaciones.TryGetValue(id, out int valor) ? valor : 0;
+    public DetalleRecord CapturarDetalle() => new(new Dictionary<string, int>(_acumulaciones),
+        Modificadores.CopiarEnemigos(), Modificadores.CopiarModificadores(), Puntaje.MultiplicadorDificultad);
     public float MultiplicadorVelocidad => 1f + Cantidad("PiezAgiles") * 0.3f
         + Cantidad("TETUTRED") * 0.2f + Cantidad("Caliz") * 0.2f + Cantidad("AureolaDivina") * 0.15f;
     public double ExtraParry => Cantidad("TipoDuro") * 0.1;
@@ -78,6 +98,7 @@ public sealed class EstadoMejoras
             return false;
         }
         _acumulaciones[mejora.Id] = Cantidad(mejora.Id) + 1;
+        if (HyperFastTrack && CatalogoCompleto) _avisoHyperPendiente = true;
         return true;
     }
 }

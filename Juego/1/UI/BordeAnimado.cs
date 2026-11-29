@@ -31,6 +31,19 @@ public sealed class BordeAnimado
 
     public void Draw(SpriteBatch spriteBatch, Viewport viewport)
     {
+        if (ScreenManager.Nativo)
+        {
+            // Mantener esquinas y laterales sin deformar; ajustar solo el tramo central.
+            Rectangle origen = _sprite.Region.Bounds;
+            const int lateral = 160;
+            spriteBatch.Draw(_sprite.Region.Texture, new Rectangle(0, 0, lateral, AltoCuadro),
+                new Rectangle(origen.X, origen.Y, lateral, AltoCuadro), _sprite.Color);
+            spriteBatch.Draw(_sprite.Region.Texture, new Rectangle(lateral, 0, viewport.Width - 2 * lateral, AltoCuadro),
+                new Rectangle(origen.X + lateral, origen.Y, AnchoCuadro - 2 * lateral, AltoCuadro), _sprite.Color);
+            spriteBatch.Draw(_sprite.Region.Texture, new Rectangle(viewport.Width - lateral, 0, lateral, AltoCuadro),
+                new Rectangle(origen.Right - lateral, origen.Y, lateral, AltoCuadro), _sprite.Color);
+            return;
+        }
         _sprite.Scale = new Vector2(viewport.Width / (float)AnchoCuadro, viewport.Height / (float)AltoCuadro);
         _sprite.Draw(spriteBatch);
     }

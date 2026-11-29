@@ -24,7 +24,7 @@ public partial class Partida : Escena
     public Partida(Action<Escena> cambiarEscena, int numeroNivel = 1,
         bool transicionReproducida = false, int cantidadDuke = 0, int cantidadJarJar = 0, bool sorakElegido = false,
         double duracionNivel = RelojNivel.Duracion, bool erosionBirdElegido = false, EstadoMejoras mejoras = null,
-        int cantidadDelusion = 0, bool tooManyParriesElegido = false, int cantidadDupe = 0)
+        int cantidadDelusion = 0, bool tooManyParriesElegido = false, int cantidadDupe = 0, int cantidadMonolith = 0)
     {
         _cambiarEscena = cambiarEscena ?? throw new ArgumentNullException(nameof(cambiarEscena));
         if (numeroNivel < 1)
@@ -51,6 +51,7 @@ public partial class Partida : Escena
         _sorakElegido = sorakElegido;
         _erosionBirdElegido = erosionBirdElegido;
         _cantidadDelusion = Math.Clamp(cantidadDelusion, 0, Delusion.MaximoInstancias);
+        _cantidadMonolith = Math.Clamp(cantidadMonolith, 0, Monolith.MaximoInstancias);
         _tooManyParriesElegido = tooManyParriesElegido;
         if (!double.IsFinite(duracionNivel) || duracionNivel <= 0)
         {
@@ -113,6 +114,12 @@ public partial class Partida : Escena
             if (_opacidadBlanca == 0f) _faseEntrada = FaseEntrada.Jugando;
         }
 
+        if (!_derrotado && _faseEntrada == FaseEntrada.Jugando && _avisoEscudoRestante <= 0f)
+        {
+            _avisoHyperRestante = Math.Max(0f, _avisoHyperRestante - segundos);
+            if (_mejoras.ConsumirAvisoHyper()) _avisoHyperRestante = DuracionAvisoEscudo;
+        }
+
         if (_derrotado)
         {
             _pantallaDerrota.Update(gameTime);
@@ -150,13 +157,13 @@ public partial class Partida : Escena
             _tooManyParries?.Update(gameTime);
             AplicarTooManyParries();
             _sinner.Update(gameTime, _obstaculos);
-            if (_sinner.ParryPresionadoEsteFrame)
+            if (_sinner.ParryFallidoEsteFrame)
             {
-                _tooManyParries?.RegistrarPulsacion(_mejoras.Cantidad("Paz") > 0);
-                // Aplicarlo antes de los enemigos: la pulsacion que lo invoca ya no parrea.
+                _tooManyParries?.RegistrarFallo(_mejoras.Cantidad("Paz") > 0);
                 AplicarTooManyParries();
             }
-            _camara.Seguir(_sinner.Position);
+            _camara.Seguir(_sinner.Position, _sinner.Colision.Centro - centroAnteriorSinner,
+                segundos, OpcionesJuego.CamaraAnticipada);
             if (ActualizarPuertaFellDoor(gameTime, centroAnteriorSinner)) return;
             ActualizarEnemigos(gameTime, centroAnteriorSinner);
         }

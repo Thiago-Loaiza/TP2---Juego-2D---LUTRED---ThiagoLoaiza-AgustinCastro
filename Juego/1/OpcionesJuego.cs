@@ -9,6 +9,7 @@ public static class OpcionesJuego
     private static readonly GuardadoOpciones Archivo = new();
     private static bool _alternarCorrer;
     private static bool _saltarPrologo;
+    private static bool _camaraAnticipada;
     private static bool _silenciarLocutor;
     private static int _visibilidadRangos = 100;
     private static bool _multiplicadorTotal, _mostrarFps, _pantallaCompleta;
@@ -69,6 +70,11 @@ public static class OpcionesJuego
         get => _saltarPrologo;
         set { if (_saltarPrologo == value) return; _saltarPrologo = value; SolicitarGuardado(); }
     }
+    public static bool CamaraAnticipada
+    {
+        get => Game1.Arcade && _camaraAnticipada;
+        set { if (_camaraAnticipada == value) return; _camaraAnticipada = value; SolicitarGuardado(); }
+    }
     public static bool SilenciarMusica
     {
         get => LutredLibrary.Core.Audio.IsMusicMuted;
@@ -97,6 +103,7 @@ public static class OpcionesJuego
         DatosOpciones datos = Archivo.Cargar();
         _alternarCorrer = datos.AlternarCorrer;
         _saltarPrologo = datos.SaltarPrologo;
+        _camaraAnticipada = datos.CamaraAnticipada;
         _silenciarLocutor = datos.SilenciarLocutor;
         _visibilidadRangos = datos.VisibilidadRangos;
         _multiplicadorTotal = datos.MultiplicadorTotal;
@@ -122,6 +129,6 @@ public static class OpcionesJuego
         if (!_pendiente) return;
         _pendiente = false;
         Archivo.Guardar(new DatosOpciones(AlternarCorrer, SilenciarMusica, VolumenMusica, VolumenSfx, SilenciarLocutor,
-            VisibilidadRangos, MultiplicadorTotal, MostrarFps, PantallaCompleta, SaltarPrologo));
+            VisibilidadRangos, MultiplicadorTotal, MostrarFps, PantallaCompleta, SaltarPrologo, _camaraAnticipada));
     }
 }

@@ -11,13 +11,15 @@ namespace _1.UI;
 public sealed class ListaOpciones : IDisposable
 {
     private readonly bool _incluirFun;
-    private int CantidadOpciones => _incluirFun ? 11 : 10;
+    private int CantidadOpciones => _incluirFun ? 13 : 11;
+    private static bool FilaVisible(int fila) => Game1.Arcade || fila != 2;
     private static readonly (int Fila, string Titulo)[] Categorias =
-    { (0, "JUGABILIDAD"), (2, "AUDIO"), (5, "RANGOS"), (8, "VISUAL"), (10, "\"FUN\"") };
+    { (0, "JUGABILIDAD"), (3, "AUDIO"), (6, "RANGOS"), (9, "VISUAL"), (11, "\"FUN\"") };
     private float AltoContenido => InicioFila(CantidadOpciones - 1) + 120;
     private static float InicioFila(int fila)
     {
         float y = fila * 120;
+        if (!Game1.Arcade && fila > 2) y -= 120;
         foreach (var categoria in Categorias)
             if (categoria.Fila <= fila) y += 45;
         return y;
@@ -50,12 +52,17 @@ public sealed class ListaOpciones : IDisposable
             => _interruptores.Add(fila, (new BotonInterruptor(hoja, leer()), leer, escribir));
         Agregar(0, () => OpcionesJuego.AlternarCorrer, v => OpcionesJuego.AlternarCorrer = v);
         Agregar(1, () => OpcionesJuego.SaltarPrologo, v => OpcionesJuego.SaltarPrologo = v);
-        Agregar(2, () => OpcionesJuego.SilenciarMusica, v => OpcionesJuego.SilenciarMusica = v);
-        Agregar(5, () => OpcionesJuego.SilenciarLocutor, v => OpcionesJuego.SilenciarLocutor = v);
-        Agregar(7, () => OpcionesJuego.MultiplicadorTotal, v => OpcionesJuego.MultiplicadorTotal = v);
-        Agregar(8, () => OpcionesJuego.MostrarFps, v => OpcionesJuego.MostrarFps = v);
-        Agregar(9, () => OpcionesJuego.PantallaCompleta, v => OpcionesJuego.PantallaCompleta = v);
-        if (_incluirFun) Agregar(10, () => Game1.FastTrack, v => Game1.FastTrack = v);
+        if (Game1.Arcade) Agregar(2, () => OpcionesJuego.CamaraAnticipada, v => OpcionesJuego.CamaraAnticipada = v);
+        Agregar(3, () => OpcionesJuego.SilenciarMusica, v => OpcionesJuego.SilenciarMusica = v);
+        Agregar(6, () => OpcionesJuego.SilenciarLocutor, v => OpcionesJuego.SilenciarLocutor = v);
+        Agregar(8, () => OpcionesJuego.MultiplicadorTotal, v => OpcionesJuego.MultiplicadorTotal = v);
+        Agregar(9, () => OpcionesJuego.MostrarFps, v => OpcionesJuego.MostrarFps = v);
+        Agregar(10, () => OpcionesJuego.PantallaCompleta, v => OpcionesJuego.PantallaCompleta = v);
+        if (_incluirFun)
+        {
+            Agregar(11, () => Game1.FastTrack, v => Game1.FastTrack = v);
+            Agregar(12, () => Game1.HyperFastTrack, v => Game1.HyperFastTrack = v);
+        }
         _fuente = Core.Content.Load<SpriteFont>("Fonts/PMingLiU Regular/Opciones");
         _pixel = new Texture2D(Core.GraphicsDevice, 1, 1);
         _pixel.SetData(new[] { Color.White });
@@ -66,10 +73,10 @@ public sealed class ListaOpciones : IDisposable
         (int)(ancho * Escala), (int)(alto * Escala));
     private Rectangle Interruptor(int fila) => Area(390, InicioFila(fila) + 10, 180, 90);
     private bool EsInterruptor(int fila) => _interruptores.ContainsKey(fila);
-    private static bool EsSlider(int fila) => fila == 3 || fila == 4 || fila == 6;
-    private static int MinimoSlider(int fila) => fila == 6 ? 25 : 0;
-    private static int ValorSlider(int fila) => fila == 3 ? OpcionesJuego.VolumenMusica
-        : fila == 4 ? OpcionesJuego.VolumenSfx : OpcionesJuego.VisibilidadRangos;
+    private static bool EsSlider(int fila) => fila == 4 || fila == 5 || fila == 7;
+    private static int MinimoSlider(int fila) => fila == 7 ? 25 : 0;
+    private static int ValorSlider(int fila) => fila == 4 ? OpcionesJuego.VolumenMusica
+        : fila == 5 ? OpcionesJuego.VolumenSfx : OpcionesJuego.VisibilidadRangos;
     private Rectangle Pista(int fila) => Area(350, InicioFila(fila) + 48, 190, 10);
     private Rectangle Carril => new(_area.Right - (int)(12 * Escala), _area.Top,
         Math.Max(4, (int)(6 * Escala)), _area.Height);
@@ -127,11 +134,12 @@ public sealed class ListaOpciones : IDisposable
                 else if (clic)
                     for (int fila = 0; fila < CantidadOpciones; fila++)
                     {
+                        if (!FilaVisible(fila)) continue;
                         Rectangle control = EsInterruptor(fila) ? Interruptor(fila) : Area(340, InicioFila(fila) + 25, 250, 60);
                         if (!control.Contains(raton.Position)) continue;
                         _seleccion = fila;
                         if (EsInterruptor(fila)) Alternar(fila);
-                        else if (fila != 3 || !OpcionesJuego.SilenciarMusica) _arrastrando = fila;
+                        else if (fila != 4 || !OpcionesJuego.SilenciarMusica) _arrastrando = fila;
                     }
             }
             if (_arrastrando == CantidadOpciones)
@@ -146,14 +154,13 @@ public sealed class ListaOpciones : IDisposable
             int cantidad = CantidadOpciones + (incluirSalir ? 2 : usarTab ? 1 : 0);
             bool izquierda = horizontal < 0;
             bool derecha = horizontal > 0;
-            if (vertical > 0 || (usarTab && pulsado(Keys.Tab))) Seleccionar((_seleccion + 1) % cantidad);
-            if (vertical < 0) Seleccionar(_seleccion < 0 ? cantidad - 1 : (_seleccion + cantidad - 1) % cantidad);
+            if (vertical > 0 || (usarTab && pulsado(Keys.Tab))) Seleccionar(FilaSiguiente(1, cantidad));
+            if (vertical < 0) Seleccionar(FilaSiguiente(-1, cantidad));
             bool ajustarVolumen = EsSlider(_seleccion);
             if (incluirSalir && _seleccion >= CantidadOpciones && (izquierda || derecha))
                 Seleccionar(izquierda ? CantidadOpciones + 1 : CantidadOpciones);
             else if (!ajustarVolumen && (izquierda || derecha))
-                Seleccionar(_seleccion < 0 ? (derecha ? 0 : cantidad - 1)
-                    : (_seleccion + (derecha ? 1 : cantidad - 1)) % cantidad);
+                Seleccionar(FilaSiguiente(derecha ? 1 : -1, cantidad));
             if (_seleccion >= 0)
             {
                 if (EsInterruptor(_seleccion) && ((usarEnter && pulsado(Keys.Enter)) || pulsado(Keys.Space))) Alternar(_seleccion);
@@ -164,6 +171,14 @@ public sealed class ListaOpciones : IDisposable
         }
         _ratonAnterior = raton;
         _tecladoAnterior = teclado;
+    }
+
+    private int FilaSiguiente(int direccion, int cantidad)
+    {
+        int fila = _seleccion < 0 ? (direccion > 0 ? 0 : cantidad - 1)
+            : (_seleccion + direccion + cantidad) % cantidad;
+        while (!FilaVisible(fila)) fila = (fila + direccion + cantidad) % cantidad;
+        return fila;
     }
 
     private void Seleccionar(int fila)
@@ -181,7 +196,7 @@ public sealed class ListaOpciones : IDisposable
 
     private void Alternar(int fila)
     {
-        if(Game1.Arcade && fila == 9)
+        if(Game1.Arcade && fila == 10)
         return;
 
         if (_interruptores.TryGetValue(fila, out var control) && !control.Boton.Animando)
@@ -194,9 +209,9 @@ public sealed class ListaOpciones : IDisposable
     private static void EstablecerSlider(int fila, int valor)
     {
         valor = Math.Clamp(valor, 0, 100);
-        if (fila == 3 && !OpcionesJuego.SilenciarMusica) OpcionesJuego.VolumenMusica = valor;
-        if (fila == 4) OpcionesJuego.VolumenSfx = valor;
-        if (fila == 6) OpcionesJuego.VisibilidadRangos = valor;
+        if (fila == 4 && !OpcionesJuego.SilenciarMusica) OpcionesJuego.VolumenMusica = valor;
+        if (fila == 5) OpcionesJuego.VolumenSfx = valor;
+        if (fila == 7) OpcionesJuego.VisibilidadRangos = valor;
     }
 
     public void Draw(Rectangle area, float opacidad = 1)
@@ -217,9 +232,10 @@ public sealed class ListaOpciones : IDisposable
                 batch.Draw(_pixel, Area(10, InicioFila(categoria.Fila) - 45, 570, 45), new Color(55, 8, 12) * opacidad);
         for (int fila = 0; fila < CantidadOpciones; fila++)
         {
+            if (!FilaVisible(fila)) continue;
             batch.Draw(_pixel, Area(10, InicioFila(fila) + 118, 570, 1), Color.DarkRed * opacidad);
             if (EsInterruptor(fila)) continue;
-            bool habilitado = fila != 3 || !OpcionesJuego.SilenciarMusica;
+            bool habilitado = fila != 4 || !OpcionesJuego.SilenciarMusica;
             Color color = (habilitado ? Color.Red : Color.DimGray) * opacidad;
             var pista = Pista(fila);
             int minimo = MinimoSlider(fila);
@@ -236,19 +252,28 @@ public sealed class ListaOpciones : IDisposable
         }
         batch.End();
         batch.Begin(samplerState: SamplerState.LinearClamp, rasterizerState: _recorte);
-        string[] nombres = { "Alternar correr", "Saltar prólogo", "Silenciar musica", "Volumen musica", "Volumen SFX", "Silenciar locutor",
-            "Visibilidad rangos", "Multiplicador total", "Mostrar FPS", "Pantalla completa", "Fast Track" };
+        string[] nombres = { "Alternar correr", "Saltar prólogo", "Camara anticipada", "Silenciar musica", "Volumen musica", "Volumen SFX", "Silenciar locutor",
+            "Visibilidad rangos", "Multiplicador total", "Mostrar FPS", "Pantalla completa", "Fast Track", "HYPER Fast Track" };
         foreach (var categoria in Categorias)
             if (categoria.Fila < CantidadOpciones)
                 Texto(categoria.Titulo, Area(20, InicioFila(categoria.Fila) - 45, 320, 45), 0.32f, Color.White * opacidad);
         for (int fila = 0; fila < CantidadOpciones; fila++)
         {
-            bool desactivado = (fila == 3 && OpcionesJuego.SilenciarMusica) || (fila == 9 && Game1.Arcade);
+            if (!FilaVisible(fila)) continue;
+            bool desactivado = (fila == 4 && OpcionesJuego.SilenciarMusica) || (fila == 10 && Game1.Arcade);
             Color color = (desactivado ? Color.Gray : Color.White) * opacidad;
-            Texto(nombres[fila], Area(20, InicioFila(fila) + 32, 320, 45), 0.32f, color);
+            Rectangle areaNombre = Area(20, InicioFila(fila) + 32, 320, 45);
+            if (fila == 12)
+            {
+                float escalaNombre = Math.Min(0.32f, 320f / Math.Max(1f, _fuente.MeasureString(nombres[fila]).X));
+                Texto("HYPER", areaNombre, escalaNombre, Color.LightSkyBlue * opacidad);
+                areaNombre.X += (int)(_fuente.MeasureString("HYPER ").X * escalaNombre * Escala);
+                Texto("Fast Track", areaNombre, escalaNombre, color);
+            }
+            else Texto(nombres[fila], areaNombre, 0.32f, color);
             if (!EsInterruptor(fila))
-                Texto($"{ValorSlider(fila)}{(fila == 6 ? "%" : "")}",
-                    Area(550, InicioFila(fila) + 32, 40, 45), fila == 6 ? 0.22f : 0.27f, color);
+                Texto($"{ValorSlider(fila)}{(fila == 7 ? "%" : "")}",
+                    Area(550, InicioFila(fila) + 32, 40, 45), fila == 7 ? 0.22f : 0.27f, color);
             if (_seleccion == fila)
                 Texto(">", Area(0, InicioFila(fila) + 32, 15, 45), 0.25f, Color.Red * opacidad);
         }
@@ -276,7 +301,7 @@ public sealed class ListaOpciones : IDisposable
         var lineas = new List<string>();
         string linea = "";
         string ayuda = Ayuda;
-        bool fun = ayuda == DescripcionFastTrack;
+        bool fun = ayuda == DescripcionHyperFastTrack;
         foreach (string palabra in ayuda.Split(' '))
         {
             string propuesta = linea.Length == 0 ? palabra : linea + " " + palabra;
@@ -324,7 +349,8 @@ public sealed class ListaOpciones : IDisposable
         batch.End();
     }
 
-    private const string DescripcionFastTrack = "Permite avanzar en el LUTRED de una manera mas rapida, perfecta para Pecadores Impacientes pero con una mala imagen frente a DIOS";
+    private const string DescripcionFastTrack = "Avanza rapidamente hasta el Layer 16. Los records de Fast Track se muestran en celeste.";
+    private const string DescripcionHyperFastTrack = "Fast Track continua hasta completar el catalogo de mejoras. Despues, la progresion vuelve a la normalidad.";
     public string Ayuda
     {
         get
@@ -336,23 +362,25 @@ public sealed class ListaOpciones : IDisposable
             {
                 float y = (raton.Y - _area.Top) / Escala + _scroll;
                 for (int i = 0; i < CantidadOpciones; i++)
-                    if (y >= InicioFila(i) && y < InicioFila(i) + 120) { fila = i; break; }
+                    if (FilaVisible(i) && y >= InicioFila(i) && y < InicioFila(i) + 120) { fila = i; break; }
             }
             return fila switch
             {
                 0 => Game1.Arcade ? "OFF: manten Boton 2. ON: pulsa Boton 2 para alternar."
                     : "OFF: manten Shift. ON: pulsa Shift para alternar.",
                 1 => "Omite la escena del prólogo e inicia directamente una nueva run.",
-                2 => "Silencia la musica y conserva su volumen.",
-                3 when OpcionesJuego.SilenciarMusica => "Desactiva Silenciar musica para ajustar el volumen.",
-                3 => "Arrastra para ajustar la musica de 0 a 100.",
-                4 => "Arrastra para ajustar los efectos de 0 a 100.",
-                5 => "Silencia los anuncios del locutor al alcanzar un nuevo rango.",
-                6 => "Ajusta la visibilidad del sistema de rangos entre 25% y 100%.",
-                7 => "Muestra el multiplicador total de la run: multiplicador del rango por el de los modificadores.",
-                8 => "Muestra los fotogramas por segundo en la esquina superior derecha.",
-                9 => Game1.Arcade ? "La pantalla se queda completa cuando el juego esta en version para el Arcade." : "Alterna entre pantalla completa y ventana, tambien lo puedes hacer con F11",
-                10 when _incluirFun => DescripcionFastTrack,
+                2 => "Desplaza la camara hasta 160 pixeles en la direccion de movimiento de Sinner.",
+                3 => "Silencia la musica y conserva su volumen.",
+                4 when OpcionesJuego.SilenciarMusica => "Desactiva Silenciar musica para ajustar el volumen.",
+                4 => "Arrastra para ajustar la musica de 0 a 100.",
+                5 => "Arrastra para ajustar los efectos de 0 a 100.",
+                6 => "Silencia los anuncios del locutor al alcanzar un nuevo rango.",
+                7 => "Ajusta la visibilidad del sistema de rangos entre 25% y 100%.",
+                8 => "Muestra el multiplicador total de la run: multiplicador del rango por el de los modificadores.",
+                9 => "Muestra los fotogramas por segundo en la esquina superior derecha.",
+                10 => Game1.Arcade ? "La pantalla se queda completa cuando el juego esta en version para el Arcade." : "Alterna entre pantalla completa y ventana, tambien lo puedes hacer con F11",
+                11 when _incluirFun => DescripcionFastTrack,
+                12 when _incluirFun => DescripcionHyperFastTrack,
                 _ => "Rueda para bajar. Flechas para elegir y ajustar."
             };
         }

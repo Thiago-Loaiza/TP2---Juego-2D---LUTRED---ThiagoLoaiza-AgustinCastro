@@ -20,11 +20,15 @@ public sealed class Delusion
     private const float DistanciaMinimaDestino = 160f;
     private const float DistanciaMaximaDestino = 280f;
     private const int DisparosPorTanda = 3;
-    private const float DuracionAviso = 1f;
-    private const float DuracionFundidoAviso = 0.25f;
+    private const float DuracionTanda = 1f;
+    private const float DuracionAviso = DuracionTanda / DisparosPorTanda;
+    private const float DuracionFundidoAviso = 0.10f;
     private const float EsperaAntesTeletransporte = 2f;
-    private const float SegundosPorFramePreparacion = 0.12f;
-    private const float VelocidadBola = 380f;
+    private const float SegundosPorFramePreparacion = DuracionAviso / 3f;
+    private const float VelocidadBola = 684f;
+    private const float DistanciaCoordinacion = 650f;
+    private const float EsperaEntreDelusions = 1f;
+    private const float SeparacionDisparo = 30f;
     private const float RadioBola = 18f;
     private const float VidaBola = 4.5f;
     private const float FundidoBola = 0.5f;
@@ -71,6 +75,7 @@ public sealed class Delusion
     private float _tiempo;
     private float _reloj;
     private float _espera = 2f;
+    private float _esperaTurno;
     private float _esperaTrasLlegada = EsperaTrasTeletransporte;
     private Vector2 _origenVuelo;
     private Vector2 _destino;
@@ -119,8 +124,22 @@ public sealed class Delusion
         CambiarEstado(Estado.Acechando);
     }
 
+    private bool PuedeIniciarTanda(IReadOnlyList<Delusion> companions)
+    {
+        foreach (Delusion otro in companions)
+        {
+            if (ReferenceEquals(otro, this) || Vector2.DistanceSquared(Position, otro.Position) > DistanciaCoordinacion * DistanciaCoordinacion)
+                continue;
+            if (otro._estado == Estado.Preparando || (otro._estado == Estado.EsperandoTeletransporte && otro._tiempo < EsperaEntreDelusions))
+                return false;
+            // Priorizar al que lleva mas tiempo listo para que ninguno quede esperando indefinidamente.
+            if (otro._esperaTurno > _esperaTurno) return false;
+        }
+        return true;
+    }
+
     public ResultadoDelusion Update(GameTime gameTime, Sinner sinner, Vector2 centroAnterior,
-        IReadOnlyList<Vector2> posicionesLibres)
+        IReadOnlyList<Vector2> posicionesLibres, IReadOnlyList<Delusion> companions)
     {
         ParrysEsteFrame = 0;
         float dt = (float)gameTime.ElapsedGameTime.TotalSeconds;
@@ -142,8 +161,12 @@ public sealed class Delusion
                 _mirandoIzquierda = objetivo.X < Position.X;
                 if (_espera <= 0f)
                 {
-                    _disparos = 0;
-                    PrepararDisparo(objetivo, sinner.VelocidadActual);
+                    _esperaTurno += dt;
+                    if (PuedeIniciarTanda(companions))
+                    {
+                        _disparos = 0;
+                        PrepararDisparo(objetivo, sinner.VelocidadActual);
+                    }
                 }
                 break;
             case Estado.Preparando:
@@ -185,8 +208,12 @@ public sealed class Delusion
                     }
                     else
                     {
-                        _disparos = 0;
-                        PrepararDisparo(objetivo, sinner.VelocidadActual);
+                        _esperaTurno += dt;
+                        if (PuedeIniciarTanda(companions))
+                        {
+                            _disparos = 0;
+                            PrepararDisparo(objetivo, sinner.VelocidadActual);
+                        }
                     }
                 }
                 break;
@@ -239,14 +266,37 @@ public sealed class Delusion
 
     private void PrepararDisparo(Vector2 objetivo, Vector2 velocidad)
     {
-        // Estimacion independiente para cada aviso, incluyendo la espera y el viaje del fuego.
-        float horizonte = MathHelper.Clamp(DuracionAviso + Vector2.Distance(Position, objetivo) / VelocidadBola,
-            DuracionAviso, DuracionAviso + VidaBola);
-        Vector2 direccion = objetivo + velocidad * horizonte - Position;
+        // Estimar el encuentro con la bola a partir de la posicion al terminar el aviso.
+        Vector2 relativo = objetivo + velocidad * DuracionAviso - Position;
+        float a = velocidad.LengthSquared() - VelocidadBola * VelocidadBola;
+        float b = 2f * (Vector2.Dot(relativo, velocidad) - SeparacionDisparo * VelocidadBola);
+        float c = relativo.LengthSquared() - SeparacionDisparo * SeparacionDisparo;
+        float viaje = float.PositiveInfinity;
+        if (c <= 0f) viaje = 0f;
+        else if (Math.Abs(a) < 0.001f)
+        {
+            if (b < -0.001f) viaje = -c / b;
+        }
+        else
+        {
+            float discriminante = b * b - 4f * a * c;
+            if (discriminante >= 0f)
+            {
+                float raiz = MathF.Sqrt(discriminante);
+                float t1 = (-b - raiz) / (2f * a);
+                float t2 = (-b + raiz) / (2f * a);
+                if (t1 >= 0f) viaje = t1;
+                if (t2 >= 0f) viaje = Math.Min(viaje, t2);
+            }
+        }
+        // Si no hay encuentro posible dentro de la vida de la bola, mantener una prediccion acotada.
+        if (!float.IsFinite(viaje) || viaje > VidaBola)
+            viaje = Math.Clamp((relativo.Length() - SeparacionDisparo) / VelocidadBola, 0f, VidaBola);
+        Vector2 direccion = relativo + velocidad * viaje;
         if (direccion.LengthSquared() < 0.0001f) { direccion = _mirandoIzquierda ? -Vector2.UnitX : Vector2.UnitX; }
         direccion.Normalize();
         _mirandoIzquierda = direccion.X < 0f;
-        Vector2 inicio = Position + direccion * 30f;
+        Vector2 inicio = Position + direccion * SeparacionDisparo;
         float longitud = VelocidadBola * VidaBola;
         _avisoActual = new Aviso { Inicio = inicio, Direccion = direccion, Longitud = longitud };
         _avisos.Add(_avisoActual);
@@ -291,7 +341,7 @@ public sealed class Delusion
         return true;
     }
 
-    private void CambiarEstado(Estado estado) { _estado = estado; _tiempo = 0f; }
+    private void CambiarEstado(Estado estado) { _estado = estado; _tiempo = 0f; _esperaTurno = 0f; }
 
     private Vector2 PosicionFuegoAzul => Position + new Vector2(
         _mirandoIzquierda ? SeparacionFuegoAzul.X : -SeparacionFuegoAzul.X, SeparacionFuegoAzul.Y);

@@ -13,6 +13,7 @@ public sealed class GranJabalina
     private Vector2 _posicion, _anterior, _direccion;
     private float _vida, _recarga;
     public event Action ParryRealizado;
+    public int ParrysRealizados { get; private set; }
     public GranJabalina(Texture2D hoja) => _hoja = hoja;
     public bool Activa => _vida > 0f;
     public float Recarga => _recarga;
@@ -27,7 +28,7 @@ public sealed class GranJabalina
             _posicion = _anterior = origen;
             _direccion = direccion;
             _vida = 2f;
-            _recarga = 30f;
+            _recarga = 20f;
             _impactados.Clear();
         }
         if (!Activa) return;
@@ -46,7 +47,11 @@ public sealed class GranJabalina
     }
 
     // Erosion Bird usa su propia deteccion de colisiones por cuadros de animacion.
-    public void RegistrarParry() => ParryRealizado?.Invoke();
+    public void RegistrarParry()
+    {
+        ParrysRealizados++;
+        ParryRealizado?.Invoke();
+    }
 
     public void Cancelar() => _vida = 0f;
     public void Draw(SpriteBatch lote)

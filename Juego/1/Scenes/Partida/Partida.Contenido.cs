@@ -96,6 +96,12 @@ public partial class Partida
             delusion.LoadContent(Content);
             _delusions.Add(delusion);
         }
+        for (int i = 0; i < _cantidadMonolith; i++)
+        {
+            var monolith = new Monolith(i);
+            monolith.LoadContent(Content);
+            _monoliths.Add(monolith);
+        }
         if (_tooManyParriesElegido)
         {
             _tooManyParries = new TooManyParries();
@@ -136,6 +142,8 @@ public partial class Partida
         _erosionBird?.UnloadContent();
         foreach (Delusion delusion in _delusions) delusion.UnloadContent();
         _delusions.Clear();
+        foreach (Monolith monolith in _monoliths) monolith.UnloadContent();
+        _monoliths.Clear();
         _tooManyParries?.UnloadContent();
         Core.Audio.StopSong();
         Core.Audio.ReleaseSoundEffect(_sonidoEntrada);

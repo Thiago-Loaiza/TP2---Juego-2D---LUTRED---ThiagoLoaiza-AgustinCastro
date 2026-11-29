@@ -7,7 +7,9 @@ using System.Text;
 namespace _1.Progression;
 
 public sealed record RegistroRecord(DateTimeOffset Fecha, int Puntaje, string Nombre = "ANÓNIMO",
-    int? NivelLlegado = null);
+    int? NivelLlegado = null, bool FastTrack = false, DetalleRecord Detalle = null);
+public sealed record DetalleRecord(Dictionary<string, int> Mejoras, Dictionary<string, int> Enemigos,
+    Dictionary<string, int> Modificadores, decimal MultiplicadorTotal);
 public enum ResultadoRegistro { Guardado, Error, NombreOfensivo }
 
 public sealed class HistorialRecords
@@ -69,7 +71,7 @@ public sealed class HistorialRecords
         return limpio.Length > 0 ? limpio : "ANÓNIMO";
     }
 
-    public ResultadoRegistro Guardar(int puntaje, string nombre, DateTimeOffset? fecha = null, int? nivelLlegado = null)
+    public ResultadoRegistro Guardar(int puntaje, string nombre, DateTimeOffset? fecha = null, int? nivelLlegado = null, bool fastTrack = false, DetalleRecord detalle = null)
     {
         if (FiltroNombreRecord.ContieneMalasPalabras(NormalizarNombre(nombre)))
         {
@@ -100,7 +102,7 @@ public sealed class HistorialRecords
             }
             var nuevos = new List<RegistroRecord>(_registros)
             {
-                new(fecha ?? DateTimeOffset.Now, puntaje, NormalizarNombre(nombre), nivelLlegado)
+                new(fecha ?? DateTimeOffset.Now, puntaje, NormalizarNombre(nombre), nivelLlegado, fastTrack, detalle)
             };
             string json = JsonSerializer.Serialize(nuevos, new JsonSerializerOptions { WriteIndented = true });
             File.WriteAllText(temporal, json);

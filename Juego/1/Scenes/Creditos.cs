@@ -109,7 +109,7 @@ public sealed class Creditos : Escena
     {
         Core.GraphicsDevice.Clear(Color.Black);
         var vista = Game1.VistaPartida;
-        float escala = Math.Min(vista.Width / 1280f, vista.Height / 720f);
+        float escala = ScreenManager.Nativo ? 0.85f : Math.Min(vista.Width / 1280f, vista.Height / 720f);
         Rectangle Area(float x, float y, float ancho, float alto) => new(
             (int)(vista.Width * 0.5f + x * escala), (int)(vista.Height * 0.5f + (y + OffsetY) * escala),
             (int)(ancho * escala), (int)(alto * escala));

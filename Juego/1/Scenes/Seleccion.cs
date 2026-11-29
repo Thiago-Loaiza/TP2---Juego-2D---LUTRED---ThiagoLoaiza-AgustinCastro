@@ -43,9 +43,10 @@ public sealed class Seleccion : Escena
     private bool _sorakElegido;
     private bool _erosionBirdElegido;
     private int _cantidadDelusion;
+    private int _cantidadMonolith;
     private bool _tooManyParriesElegido;
     private double _duracionNivel;
-    private enum Enemigo { Sorak, JarJar, Duke, ErosionBird, Delusion, TooManyParries, Dupe, LoMismo }
+    private enum Enemigo { Sorak, JarJar, Duke, ErosionBird, Delusion, TooManyParries, Dupe, LoMismo, Monolith }
     private bool _menosTiempoObligatorio;
     private Enemigo? _enemigoSeleccionado;
     private bool _entrando;
@@ -83,7 +84,7 @@ public sealed class Seleccion : Escena
         bool transicionReproducida = false, int cantidadDuke = 0, int cantidadJarJar = 0, bool sorakElegido = false,
         double duracionNivel = RelojNivel.Duracion, bool erosionBirdElegido = false, EstadoMejoras mejoras = null,
         int cantidadDelusion = 0, bool tooManyParriesElegido = false, int cantidadDupe = 0,
-        int? nivelDestino = null)
+        int? nivelDestino = null, int cantidadMonolith = 0)
     {
         _cambiarEscena = cambiarEscena;
         _numeroNivel = numeroNivel;
@@ -106,6 +107,7 @@ public sealed class Seleccion : Escena
         _sorakElegido = sorakElegido;
         _erosionBirdElegido = erosionBirdElegido;
         _cantidadDelusion = Math.Clamp(cantidadDelusion, 0, Delusion.MaximoInstancias);
+        _cantidadMonolith = Math.Clamp(cantidadMonolith, 0, Monolith.MaximoInstancias);
         _tooManyParriesElegido = tooManyParriesElegido;
         if (!double.IsFinite(duracionNivel) || duracionNivel <= 0)
         {
@@ -120,6 +122,7 @@ public sealed class Seleccion : Escena
         _opcionesRivales.Clear();
         _menosTiempoObligatorio = _mejoras.Modificadores.MenosTiempoObligatorio;
         var pool = new List<Enemigo> { Enemigo.JarJar, Enemigo.Duke, Enemigo.Dupe };
+        if (_cantidadMonolith < Monolith.MaximoInstancias) pool.Add(Enemigo.Monolith);
         if (_mejoras.Modificadores.LoMismoDisponible) pool.Add(Enemigo.LoMismo);
         if (!_sorakElegido)
         {
@@ -229,7 +232,7 @@ public sealed class Seleccion : Escena
         }
         AgregarBoton(panel, TextoMenosTiempo, 0, OpcionTiempoY, () => EntrarAPrueba(menosTiempo: true));
         var opcionTiempo = _botones[_botones.Count - 1];
-        opcionTiempo.boton.Width = Math.Min(1232f, _fuenteRivales.MeasureString(TextoMenosTiempo).X * EscalaOpciones * 1.025f + 24f);
+        opcionTiempo.boton.Width = Math.Min(Game1.VistaPartida.Width - 48f, _fuenteRivales.MeasureString(TextoMenosTiempo).X * EscalaOpciones * 1.025f + 24f);
         opcionTiempo.boton.Height = 62;
         opcionTiempo.texto.Visible = false;
         _destello = new ColoredRectangleRuntime();
@@ -247,7 +250,7 @@ public sealed class Seleccion : Escena
             string texto = TextoRival(_opcionesRivales[i]);
             var boton = _botones[i + 4].boton;
             boton.Text = texto;
-            boton.Width = Math.Min(1232f, _fuenteRivales.MeasureString(texto).X * EscalaOpciones * 1.025f + 24f);
+            boton.Width = Math.Min(Game1.VistaPartida.Width - 48f, _fuenteRivales.MeasureString(texto).X * EscalaOpciones * 1.025f + 24f);
         }
         _botones[6].boton.Y = OpcionTiempoY;
     }
@@ -259,7 +262,8 @@ public sealed class Seleccion : Escena
         ActualizarOpciones();
         // La seleccion ofrece el piso siguiente; el ultimo completado es el anterior.
         _cambiarEscena(new Salvacion(_cambiarEscena, _mejoras.Puntaje.Total,
-            nivelLlegado: Math.Max(0, _ultimoNivelJugado), registrarRecord: !_mejoras.FastTrack));
+            nivelLlegado: Math.Max(0, _ultimoNivelJugado), registrarRecord: !_mejoras.HyperFastTrack,
+            fastTrack: _mejoras.FastTrack, detalle: _mejoras.CapturarDetalle()));
     }
 
     private void AgregarBoton(Panel panel, string texto, float x, float y, Action accion)
@@ -293,18 +297,19 @@ public sealed class Seleccion : Escena
 
     private void AgregarAccionAnimada(Panel panel, string nombre, string archivo, float x, Action accion)
     {
+        float escala = ScreenManager.Nativo ? 0.75f : 1f;
         Texture2D hoja = Content.Load<Texture2D>($"Pharses/Selection/Acciones/{archivo}-Sheet");
         var boton = new BotonAnimado(hoja, hoja.Width / 9, hoja.Height, 9, TimeSpan.FromSeconds(0.12))
         {
             // La etiqueta conserva el nombre para la navegacion; el dibujo viene de la hoja.
             Text = nombre,
-            Width = 340,
-            Height = 170,
+            Width = 340 * escala,
+            Height = 170 * escala,
             ColorNormal = new Color(195, 195, 195),
             ColorIluminado = Color.White
         };
         boton.Anchor(Anchor.Center);
-        boton.X = x;
+        boton.X = x * escala;
         var etiqueta = ((ButtonVisual)boton.Visual).TextInstance;
         etiqueta.Visible = false;
         boton.Click += (_, _) => accion();
@@ -367,6 +372,7 @@ public sealed class Seleccion : Escena
             || (enemigo == Enemigo.Sorak && _sorakElegido)
             || (enemigo == Enemigo.ErosionBird && _erosionBirdElegido)
             || (enemigo == Enemigo.Delusion && _cantidadDelusion >= Delusion.MaximoInstancias)
+            || (enemigo == Enemigo.Monolith && _cantidadMonolith >= Monolith.MaximoInstancias)
             || (enemigo == Enemigo.TooManyParries && _tooManyParriesElegido))
         {
             return;
@@ -385,6 +391,14 @@ public sealed class Seleccion : Escena
         _entrando = true;
         ActualizarOpciones();
         _mejoras.Modificadores.RegistrarEleccion(_opcionesRivales.Contains(Enemigo.LoMismo));
+        if (menosTiempo) _mejoras.Modificadores.RegistrarSeleccion("Menos tiempo", false);
+        else if (_enemigoSeleccionado == Enemigo.LoMismo) _mejoras.Modificadores.RegistrarSeleccion("Lo mismo", false);
+        else _mejoras.Modificadores.RegistrarSeleccion(_enemigoSeleccionado.Value switch
+        {
+            Enemigo.Duke => "Duck", Enemigo.Sorak => "Zorak", Enemigo.JarJar => "Jar Jar",
+            Enemigo.ErosionBird => "Erosion Bird", Enemigo.TooManyParries => "Too Many Parries",
+            _ => _enemigoSeleccionado.Value.ToString()
+        }, true);
         if (menosTiempo) _mejoras.Puntaje.AgregarBonoDificultad(BonoMenosTiempo);
         else if (_enemigoSeleccionado != Enemigo.LoMismo)
             _mejoras.Puntaje.AgregarBonoDificultad(BonoRival(_enemigoSeleccionado.Value));
@@ -394,6 +408,7 @@ public sealed class Seleccion : Escena
         _sorakElegido |= _enemigoSeleccionado == Enemigo.Sorak;
         _erosionBirdElegido |= _enemigoSeleccionado == Enemigo.ErosionBird;
         if (_enemigoSeleccionado == Enemigo.Delusion) _cantidadDelusion++;
+        if (_enemigoSeleccionado == Enemigo.Monolith) _cantidadMonolith++;
         _tooManyParriesElegido |= _enemigoSeleccionado == Enemigo.TooManyParries;
         if (menosTiempo) _duracionNivel = Math.Max(double.Epsilon, _duracionNivel * 0.67);
         if (_numeroNivel < _nivelDestino)
@@ -415,7 +430,7 @@ public sealed class Seleccion : Escena
             duracionNivel: _duracionNivel,
             erosionBirdElegido: _erosionBirdElegido, mejoras: _mejoras,
             cantidadDelusion: _cantidadDelusion,
-            tooManyParriesElegido: _tooManyParriesElegido, cantidadDupe: _cantidadDupe));
+            tooManyParriesElegido: _tooManyParriesElegido, cantidadDupe: _cantidadDupe, cantidadMonolith: _cantidadMonolith));
     }
 
     public override void Update(GameTime gameTime)
@@ -534,7 +549,7 @@ public sealed class Seleccion : Escena
             DibujarFondo(0, area, 1f);
             if (_opacidadDuda > 0f) DibujarFondo(1, area, _opacidadDuda);
         }
-        Core.SpriteBatch.Draw(_animaciones[estado], area, origen, _sinner);
+        Core.SpriteBatch.Draw(_animaciones[estado], area, ScreenManager.RecortarFondo(origen), _sinner);
         if (_estado == Estado.Continuar)
         {
             DibujarRivales(viewport);
@@ -608,6 +623,7 @@ public sealed class Seleccion : Escena
         Enemigo.JarJar => 0.2m,
         Enemigo.Sorak => 0.25m,
         Enemigo.Delusion => 0.25m,
+        Enemigo.Monolith => 0.25m,
         Enemigo.ErosionBird => 0.4m,
         Enemigo.TooManyParries => 0.5m,
         _ => throw new ArgumentOutOfRangeException(nameof(rival))
@@ -624,6 +640,7 @@ public sealed class Seleccion : Escena
         Enemigo.JarJar => _cantidadJarJar > 0 ? "Otro Jarjar" : "Jarjar",
         Enemigo.ErosionBird => "Erosion Bird",
         Enemigo.Delusion => _cantidadDelusion > 0 ? "Otro Delusion" : "Delusion",
+        Enemigo.Monolith => _cantidadMonolith > 0 ? "Otro Monolith" : "Monolith",
         Enemigo.TooManyParries => "Too Many Parries",
         Enemigo.Dupe => _cantidadDupe > 0 ? "Otro Dupe" : "Dupe",
         _ => _cantidadDuke > 0 ? "Otro Duck" : "Duck"
@@ -705,7 +722,8 @@ public sealed class Seleccion : Escena
         Enemigo.Sorak => "Cuando abra los ojos, quedate quieto o parrea.",
         Enemigo.ErosionBird => "Invoca lanzas: corre al lado sin portales o parrea el ataque.",
         Enemigo.Delusion => "Te persigue y lanza fuego: parrea sus bolas; el fuego azul no te hiere.",
-        Enemigo.TooManyParries => "Abusar del parry lo bloquea unos segundos: espacia los parries.",
+        Enemigo.Monolith => "Marca una zona y cae sobre ella: sal del circulo o parrea al impactar.",
+        Enemigo.TooManyParries => "Reduce tu velocidad y bloquea el parry por 5 s al acumular 3 intentos fallidos.",
         Enemigo.LoMismo => "Avanza sin agregar enemigos ni aumentar el multiplicador.",
         _ => throw new ArgumentOutOfRangeException(nameof(rival))
     };
@@ -766,7 +784,7 @@ public sealed class Seleccion : Escena
         int pagina = cuadro / 12;
         int celda = cuadro % 12;
         var origen = new Rectangle(celda % 3 * 1280, celda / 3 * 720, 1280, 720);
-        Core.SpriteBatch.Draw(_fondosAnimados[estado, pagina], destino, origen, Color.White * opacidad);
+        Core.SpriteBatch.Draw(_fondosAnimados[estado, pagina], destino, ScreenManager.RecortarFondo(origen), Color.White * opacidad);
     }
 
     protected override void UnloadContent()
