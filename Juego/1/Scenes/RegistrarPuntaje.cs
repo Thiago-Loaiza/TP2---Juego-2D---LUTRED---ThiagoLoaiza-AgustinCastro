@@ -272,7 +272,7 @@ public sealed class RegistrarPuntaje : Escena
     {
         Core.GraphicsDevice.Clear(Color.Black);
         var batch = Core.SpriteBatch;
-        batch.Begin(samplerState: SamplerState.PointClamp);
+        batch.Begin(samplerState: ScreenManager.FiltroInterfaz);
         Texto(_puntaje.ToString("D8", CultureInfo.InvariantCulture), Centro + new Vector2(0, -245) * Escala, 0.9f, 800, Color.Gray);
         Rectangle campo = Area(-400, -205, 800, 66);
         Recuadro(campo, Color.White, new Color(20, 10, 10));

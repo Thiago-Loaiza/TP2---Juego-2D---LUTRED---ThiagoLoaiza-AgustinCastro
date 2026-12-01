@@ -67,7 +67,7 @@ public sealed class EstadoDominio
         if (Cadena >= (nivel >= 2 ? 2 : 3))
         {
             Cadena = 0;
-            TiempoActivo = nivel >= 2 ? 12.0 : 5.0;
+            TiempoActivo = nivel >= 2 ? 10.0 : 5.0;
             RecargaRestante = 15.0;
         }
     }

@@ -237,7 +237,7 @@ public class Game1 : Core
     protected override void Draw(GameTime gameTime)
     {
         Effect filtroDupe = (_escenaActual as Partida)?.FiltroDupe;
-        // Toda la escena, incluida Gum, se compone a la misma resolucion que la ventana.
+        // Toda la escena, incluida Gum, se compone a la resolucion virtual.
         _pantallaVirtual ??= new RenderTarget2D(GraphicsDevice, ScreenManager.AnchoVirtual, ScreenManager.AltoVirtual);
         GraphicsDevice.SetRenderTarget(_pantallaVirtual);
         GraphicsDevice.Clear(Color.Black);
@@ -265,7 +265,7 @@ public class Game1 : Core
         var pp = GraphicsDevice.PresentationParameters;
         GraphicsDevice.Viewport = new Viewport(0, 0, pp.BackBufferWidth, pp.BackBufferHeight);
         GraphicsDevice.Clear(Color.Black);
-        SpriteBatch.Begin(blendState: BlendState.Opaque, samplerState: SamplerState.PointClamp);
+        SpriteBatch.Begin(blendState: BlendState.Opaque, samplerState: ScreenManager.FiltroInterfaz);
         SpriteBatch.Draw(imagenFinal, ScreenManager.AreaPresentacion(pp.BackBufferWidth, pp.BackBufferHeight), Color.White);
         SpriteBatch.End();
     }
@@ -285,7 +285,7 @@ public class Game1 : Core
         float escala = System.Math.Min(vista.Width / 1280f, vista.Height / 720f);
         string texto = $"FPS: {_fps}";
         Vector2 posicion = new(vista.Width - 24f * escala - _fuenteFps.MeasureString(texto).X * escala, 24f * escala);
-        SpriteBatch.Begin(samplerState: SamplerState.PointClamp);
+        SpriteBatch.Begin(samplerState: ScreenManager.FiltroInterfaz);
         _1.UI.MarcadorPuntaje.DibujarTexto(_fuenteFps, texto, posicion, escala);
         SpriteBatch.End();
     }

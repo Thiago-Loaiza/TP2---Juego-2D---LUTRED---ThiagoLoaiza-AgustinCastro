@@ -183,7 +183,7 @@ public partial class Partida
                 _tooManyParries.DrawCadenas(Core.SpriteBatch, Game1.VistaPartida);
                 Core.SpriteBatch.End();
             }
-            Core.SpriteBatch.Begin(samplerState: SamplerState.PointClamp,
+            Core.SpriteBatch.Begin(samplerState: ScreenManager.FiltroInterfaz,
                 blendState: BlendState.AlphaBlend);
             DibujarIndicadorOrbes(transformacion);
             DibujarContadorOrbes();

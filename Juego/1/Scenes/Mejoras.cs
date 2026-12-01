@@ -53,6 +53,7 @@ public sealed class Mejoras : Escena
     private readonly ParticulaHumo[] _particulasHumo = new ParticulaHumo[100];
     private readonly Action _continuar;
     private readonly int[] _opciones;
+    private readonly int[] _stacksOpciones;
     private readonly int _cantidadOpciones;
     private readonly Texture2D[] _iconos = new Texture2D[3];
     private Texture2D _pixel;
@@ -74,6 +75,8 @@ public sealed class Mejoras : Escena
         _mejoras = mejoras ?? new EstadoMejoras();
         _piso = piso;
         _opciones = _mejoras.ElegirOpciones(piso);
+        _stacksOpciones = Array.ConvertAll(_opciones, indice =>
+            indice < 0 ? 0 : _mejoras.Cantidad(Catalogo[indice].Id) + 1);
         _cantidadOpciones = Array.FindAll(_opciones, indice => indice >= 0).Length;
         _sinMejorasAplicables = _cantidadOpciones == 0;
     }
@@ -248,7 +251,7 @@ public sealed class Mejoras : Escena
         DibujarHumo(escala, alfa);
         Core.SpriteBatch.Draw(_pixel, new Rectangle(0, 0, viewport.Width, viewport.Height), Color.White * 0.2f);
         Core.SpriteBatch.End();
-        Core.SpriteBatch.Begin(samplerState: SamplerState.PointClamp);
+        Core.SpriteBatch.Begin(samplerState: ScreenManager.FiltroInterfaz);
         _fraseInicial.Position = new Vector2(viewport.Width / 2f, viewport.Height / 2f - 260 * escala);
         _fraseInicial.Scale = new Vector2(0.9f * escala);
         _fraseInicial.Color = Color.White * alfaInterfaz;
@@ -274,9 +277,19 @@ public sealed class Mejoras : Escena
             float tiempoFlotacion = _tiempo - _tiempoSalida;
             float flotacion = MathF.Sin(tiempoFlotacion * (1.6f + i * 0.23f) + i * 2.1f)
                 * (6f + i) * escala * Aparicion(i * RetrasoEntreIconos);
-            Core.SpriteBatch.Draw(icono, new Vector2(area.Center.X, area.Center.Y - 28 * escala + (1f - Aparicion(i * RetrasoEntreIconos)) * 18 * escala + flotacion - ascenso), null,
+            Vector2 centroIcono = new(area.Center.X, area.Center.Y - 28 * escala + (1f - Aparicion(i * RetrasoEntreIconos)) * 18 * escala + flotacion - ascenso);
+            Core.SpriteBatch.Draw(icono, centroIcono, null,
                 Color.White * alfaIcono, 0f, new Vector2(icono.Width, icono.Height) / 2f,
                 escalaIcono, SpriteEffects.None, 0f);
+            if (_stacksOpciones[i] > 1)
+            {
+                string numero = _stacksOpciones[i].ToString();
+                float escalaNumero = 1.3f * escala;
+                Vector2 posicion = centroIcono + new Vector2(-icono.Width * escalaIcono / 2f, icono.Height * escalaIcono / 2f)
+                    - new Vector2(0f, _fuente.MeasureString(numero).Y * escalaNumero * 0.8f);
+                MarcadorPuntaje.DibujarTexto(_fuente, numero, posicion, escalaNumero, alfaIcono,
+                    color: Color.Black, colorBorde: new Color(255, 70, 80), grosorBorde: 2f * escala);
+            }
             DibujarTexto(Catalogo[_opciones[i]].Nombre, new Vector2(area.Center.X, area.Bottom - 54 * escala), 1.5f * escala, alfaIcono);
         }
         if (_indiceDescripcion >= 0)

@@ -30,4 +30,9 @@
   <ItemGroup>
     <ProjectReference Include="..\..\LutredLibrary\LutredLibrary.csproj" />
   </ItemGroup>
+  <ItemGroup>
+    <EmbeddedResource Include="Progression\Diccionarios\*.txt">
+      <LogicalName>LUTRED.Diccionarios.%(Filename)%(Extension)</LogicalName>
+    </EmbeddedResource>
+  </ItemGroup>
 </Project>

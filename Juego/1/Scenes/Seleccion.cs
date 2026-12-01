@@ -25,7 +25,7 @@ public sealed class Seleccion : Escena
     private enum Estado { Neutral, Escapar, Continuar }
     private const float PrimeraOpcionY = -225f;
     private const float SeparacionOpciones = 65f;
-    private float OpcionTiempoY => _menosTiempoObligatorio ? -160f : -95f;
+    private const float OpcionTiempoY = -95f;
     private const float EscalaOpciones = 1.7f;
     private const decimal BonoMenosTiempo = 0.3m;
     private readonly Action<Escena> _cambiarEscena;
@@ -47,7 +47,6 @@ public sealed class Seleccion : Escena
     private bool _tooManyParriesElegido;
     private double _duracionNivel;
     private enum Enemigo { Sorak, JarJar, Duke, ErosionBird, Delusion, TooManyParries, Dupe, LoMismo, Monolith }
-    private bool _menosTiempoObligatorio;
     private Enemigo? _enemigoSeleccionado;
     private bool _entrando;
     private int _opcionBajoCursor = -1;
@@ -120,7 +119,6 @@ public sealed class Seleccion : Escena
     private void SortearRivales()
     {
         _opcionesRivales.Clear();
-        _menosTiempoObligatorio = _mejoras.Modificadores.MenosTiempoObligatorio;
         var pool = new List<Enemigo> { Enemigo.JarJar, Enemigo.Duke, Enemigo.Dupe };
         if (_cantidadMonolith < Monolith.MaximoInstancias) pool.Add(Enemigo.Monolith);
         if (_mejoras.Modificadores.LoMismoDisponible) pool.Add(Enemigo.LoMismo);
@@ -141,7 +139,7 @@ public sealed class Seleccion : Escena
             pool.Add(Enemigo.TooManyParries);
         }
         // Dos rivales distintos por pantalla. Zorak sale de la pool una vez elegido.
-        for (int i = 0; !_menosTiempoObligatorio && i < 2; i++)
+        for (int i = 0; i < 2; i++)
         {
             int indice = Random.Shared.Next(pool.Count);
             _opcionesRivales.Add(pool[indice]);
@@ -360,14 +358,14 @@ public sealed class Seleccion : Escena
             _botones[i].boton.IsEnabled = _botones[i].boton.Visual.Visible
                 && !_entrando && !_apareciendoOpciones && _destelloRestante <= 0f;
         }
-        int foco = _estado == Estado.Neutral ? 0 : _estado == Estado.Escapar ? 3 : _menosTiempoObligatorio ? 6 : 4;
+        int foco = _estado == Estado.Neutral ? 0 : _estado == Estado.Escapar ? 3 : 4;
         _botones[foco].boton.IsFocused = _botones[foco].boton.IsEnabled;
         _opcionBajoCursor = -1;
     }
 
     private void ElegirEnemigo(Enemigo enemigo)
     {
-        if (_entrando || _apareciendoOpciones || _estado != Estado.Continuar || _destelloRestante > 0f || _menosTiempoObligatorio
+        if (_entrando || _apareciendoOpciones || _estado != Estado.Continuar || _destelloRestante > 0f
             || !_opcionesRivales.Contains(enemigo)
             || (enemigo == Enemigo.Sorak && _sorakElegido)
             || (enemigo == Enemigo.ErosionBird && _erosionBirdElegido)
@@ -384,7 +382,7 @@ public sealed class Seleccion : Escena
     private void EntrarAPrueba(bool menosTiempo = false)
     {
         if (_entrando || _apareciendoOpciones || _estado != Estado.Continuar || _destelloRestante > 0f
-            || (!menosTiempo && (_menosTiempoObligatorio || !_enemigoSeleccionado.HasValue)))
+            || (!menosTiempo && !_enemigoSeleccionado.HasValue))
         {
             return;
         }

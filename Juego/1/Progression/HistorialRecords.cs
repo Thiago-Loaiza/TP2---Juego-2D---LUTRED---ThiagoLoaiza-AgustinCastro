@@ -71,6 +71,41 @@ public sealed class HistorialRecords
         return limpio.Length > 0 ? limpio : "ANÓNIMO";
     }
 
+    public ResultadoRegistro Renombrar(RegistroRecord registro, string nombre)
+    {
+        string limpio = NormalizarNombre(nombre);
+        if (FiltroNombreRecord.ContieneMalasPalabras(limpio)) return ResultadoRegistro.NombreOfensivo;
+        return Editar(registro, registro with { Nombre = limpio });
+    }
+
+    public ResultadoRegistro Eliminar(RegistroRecord registro) => Editar(registro, null);
+
+    private ResultadoRegistro Editar(RegistroRecord registro, RegistroRecord reemplazo)
+    {
+        int indice = _registros.FindIndex(r => ReferenceEquals(r, registro));
+        if (indice < 0 || ArchivoDanado) return ResultadoRegistro.Error;
+        var nuevos = new List<RegistroRecord>(_registros);
+        if (reemplazo == null) nuevos.RemoveAt(indice);
+        else nuevos[indice] = reemplazo;
+        string temporal = RutaArchivo + "." + Guid.NewGuid().ToString("N") + ".tmp";
+        try
+        {
+            File.WriteAllText(temporal, JsonSerializer.Serialize(nuevos, new JsonSerializerOptions { WriteIndented = true }));
+            File.Move(temporal, RutaArchivo, overwrite: true);
+            _registros = nuevos;
+            Error = null;
+            return ResultadoRegistro.Guardado;
+        }
+        catch (IOException) { return ResultadoRegistro.Error; }
+        catch (UnauthorizedAccessException) { return ResultadoRegistro.Error; }
+        finally
+        {
+            try { File.Delete(temporal); }
+            catch (IOException) { }
+            catch (UnauthorizedAccessException) { }
+        }
+    }
+
     public ResultadoRegistro Guardar(int puntaje, string nombre, DateTimeOffset? fecha = null, int? nivelLlegado = null, bool fastTrack = false, DetalleRecord detalle = null)
     {
         if (FiltroNombreRecord.ContieneMalasPalabras(NormalizarNombre(nombre)))

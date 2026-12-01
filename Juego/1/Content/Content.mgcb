@@ -35,6 +35,15 @@
 /processorParam:TextureFormat=Color
 /build:Backgrounds/Sprite-Fondo1-Sheet.png
 
+#begin Backgrounds/UNHOLY PAST.png
+/importer:TextureImporter
+/processor:TextureProcessor
+/processorParam:ColorKeyEnabled=False
+/processorParam:GenerateMipmaps=False
+/processorParam:PremultiplyAlpha=True
+/processorParam:TextureFormat=Color
+/build:Backgrounds/UNHOLY PAST.png
+
 #begin Backgrounds/Selection/Atlas/ContinuarV2-0.png
 /importer:TextureImporter
 /processor:TextureProcessor

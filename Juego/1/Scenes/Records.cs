@@ -15,7 +15,7 @@ using MonoGameGum;
 
 namespace _1.Scenes;
 
-public sealed class Records : Escena
+public sealed partial class Records : Escena
 {
     private const int FilasVisibles = 8;
     private const float DuracionTransicion = 0.28f;
@@ -92,9 +92,11 @@ public sealed class Records : Escena
 
     public void VolverAlInicio()
     {
+        if (_modalAdmin != ModalAdmin.Ninguno) { CerrarAdmin(); return; }
         if (_modal != 0) { CerrarDetalle(); return; }
         if (_saliendo || _tiempoTransicion < DuracionTransicion) return;
         _saliendo = true;
+        _administrador = false;
         _tiempoTransicion = 0f;
         _volver.IsFocused = false;
         _volver.IsEnabled = false;
@@ -147,6 +149,13 @@ public sealed class Records : Escena
         bool clic = raton.LeftButton == ButtonState.Pressed && _ratonAnterior.LeftButton == ButtonState.Released;
         bool confirmar = Pulsada(Keys.Space) || Pulsada(Keys.Enter);
         bool habilitado = !_saliendo && _volver.IsEnabled && Core.Instance.IsActive;
+        if (ActualizarAdmin(gameTime, teclado, raton, clic, confirmar, habilitado))
+        {
+            _tecladoAnterior = teclado;
+            _ratonAnterior = raton;
+            _ruedaAnterior = raton.ScrollWheelValue;
+            return;
+        }
         int direccion = _navegacion.Update(gameTime,
             RepeticionNavegacion.Arriba(teclado), RepeticionNavegacion.Abajo(teclado), habilitado && _modal != 2);
         int horizontal = _horizontal.Update(gameTime, RepeticionNavegacion.Izquierda(teclado),
@@ -191,6 +200,7 @@ public sealed class Records : Escena
                         _filaSeleccionada = _primeraFila + i;
                         _columnaSeleccionada = AreaDetalle(i, 1).Contains(raton.Position) ? 1 : AreaDetalle(i, 2).Contains(raton.Position) ? 2 : 0;
                         if (clic && _columnaSeleccionada != 0) AbrirDetalle(_columnaSeleccionada);
+                        else if (clic && _administrador) AbrirAdmin(ModalAdmin.Acciones);
                         break;
                     }
             }
@@ -199,6 +209,7 @@ public sealed class Records : Escena
                 bool volver = _filaSeleccionada < 0 || _filaSeleccionada >= _registros.Length;
                 _volver.IsFocused = volver;
                 if (confirmar && volver) VolverAlInicio();
+                else if (confirmar && _administrador && _columnaSeleccionada == 0) AbrirAdmin(ModalAdmin.Acciones);
                 else if (confirmar) AbrirDetalle(_columnaSeleccionada);
             }
             _primeraFila = Math.Clamp(_primeraFila, 0, Math.Max(0, _registros.Length - FilasVisibles));
@@ -223,9 +234,10 @@ public sealed class Records : Escena
             MarcadorPuntaje.DibujarTexto(_fuente, texto, posicion, tamano * escala, _opacidad);
         }
         var batch = Core.SpriteBatch;
-        batch.Begin(samplerState: SamplerState.PointClamp);
+        batch.Begin(samplerState: ScreenManager.FiltroInterfaz);
         batch.Draw(_pixel, Area(-530, -250, 1060, 470), new Color(15, 8, 8) * _opacidad);
         Texto("RECORDS", -_fuente.MeasureString("RECORDS").X * 0.9f, -215, 1.8f);
+        if (_administrador) TextoDetalle("ADMIN - SELECCIONA UN RECORD", 0, -176, 850, 0.65f, RojoMejoras, true);
         Texto("FECHA", -480, -145, 1f);
         Texto("NOMBRE", -245, -145, 0.9f);
         Texto("LAYER", 60, -145, 0.85f, centrado: true);
@@ -267,6 +279,7 @@ public sealed class Records : Escena
         }
         if (_modal != 0 && _filaSeleccionada >= 0 && _filaSeleccionada < _registros.Length)
             DibujarDetalle(batch, _registros[_filaSeleccionada]);
+        if (_modalAdmin != ModalAdmin.Ninguno) DibujarAdmin(batch);
         batch.End();
     }
 

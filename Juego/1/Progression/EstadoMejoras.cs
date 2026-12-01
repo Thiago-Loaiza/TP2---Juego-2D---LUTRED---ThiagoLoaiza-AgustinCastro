@@ -12,7 +12,7 @@ public sealed class EstadoMejoras
     public static readonly DefinicionMejora[] Catalogo =
     {
         new("PiezAgiles", "Pies agiles", "+30% de velocidad de movimiento.", 0, 2, true),
-        new("TipoDuro", "Tipo duro", "+0,1 s de ventana de parry.\n+15% al radio del parry por acumulacion.", 0, 2, true),
+        new("TipoDuro", "Tipo duro", "Cada vez que la eliges: +0,1 s de ventana\ny +15% de radio del parry.", 0, 2, true),
         new("Dominio", "Dominio", "3 parrys manuales exitosos seguidos otorgan 5 s de autoparry.\nEl aura parpadea en los ultimos 2 s.\nRecarga: 15 segundos.", 0, 2, true),
         new("Precipitacion", "Precipitacion", "Un indicador avisa de una posible colision mortal.\nUn parry durante el aviso otorga +15% de velocidad por 3,5 s.\nRecarga: 8 segundos.", 0, 1, true),
         new("GranJabalina", "Gran jabalina", "E: lanza una jabalina dorada que parrea todo a su paso.\nRecarga: 20 segundos.", 8, 1, true),
@@ -71,7 +71,7 @@ public sealed class EstadoMejoras
         && Cantidad(mejora.Id) < mejora.Maximo
         && (mejora.Id != "TETUTRED" || Cantidad("PiezAgiles") == 2);
     public string Describir(DefinicionMejora mejora) => mejora.Id == "Dominio" && Cantidad("Dominio") >= 1
-        ? "2 parrys manuales exitosos seguidos otorgan 12 s de autoparry.\nEl aura parpadea en los ultimos 2 s.\nRecarga: 15 segundos."
+        ? "2 parrys manuales exitosos seguidos otorgan 10 s de autoparry.\nEl aura parpadea en los ultimos 2 s.\nRecarga: 15 segundos."
         : Game1.Arcade && mejora.Id == "AureolaDivina"
             ? mejora.Descripcion.Replace("Q:", "Boton 3:") : Game1.Arcade && mejora.Id == "GranJabalina"
             ? mejora.Descripcion.Replace("E:", "Boton 6:") : mejora.Descripcion;

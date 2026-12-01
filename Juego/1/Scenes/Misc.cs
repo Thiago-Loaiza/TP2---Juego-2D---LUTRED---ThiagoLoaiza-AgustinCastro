@@ -15,6 +15,7 @@ public sealed class Misc : Escena
     private const float DuracionTransicion = 0.28f;
     private readonly Action<Escena> _cambiarEscena;
     private Texture2D _pixel;
+    private Texture2D _portadaDlc;
     private SpriteFont _fuente;
     private BotonAnimado _volver;
     private bool _saliendo;
@@ -27,6 +28,7 @@ public sealed class Misc : Escena
     protected override void LoadContent()
     {
         _fuente = Content.Load<SpriteFont>("Fonts/PMingLiU Regular/Opciones");
+        _portadaDlc = Content.Load<Texture2D>("Backgrounds/UNHOLY PAST");
         _pixel = new Texture2D(Core.GraphicsDevice, 1, 1);
         _pixel.SetData(new[] { Color.White });
     }
@@ -96,9 +98,16 @@ public sealed class Misc : Escena
         int borde = Math.Max(1, (int)(2 * escala));
         batch.Draw(_pixel, new Rectangle(area.X + borde, area.Y + borde,
             area.Width - borde * 2, area.Height - borde * 2), new Color(15, 8, 8) * _opacidad);
-        const string texto = "Proximamente... LUTRED DLC";
+        // La portada conserva su proporcion original tanto en PC como en Arcade.
+        float ajustePortada = Math.Min((area.Width - 80 * escala) / _portadaDlc.Width,
+            380 * escala / _portadaDlc.Height);
+        batch.Draw(_portadaDlc, new Vector2(area.Center.X, area.Top + 208 * escala),
+            null, Color.White * _opacidad, 0f,
+            new Vector2(_portadaDlc.Width, _portadaDlc.Height) * 0.5f,
+            ajustePortada, SpriteEffects.None, 0f);
+        const string texto = "Próximamente... LUTRED DLC";
         float tamano = Math.Min(0.6f * escala, (area.Width - 80 * escala) / _fuente.MeasureString(texto).X);
-        batch.DrawString(_fuente, texto, new Vector2(area.Center.X, area.Center.Y),
+        batch.DrawString(_fuente, texto, new Vector2(area.Center.X, area.Bottom - 38 * escala),
             Color.White * _opacidad, 0f, _fuente.MeasureString(texto) * 0.5f,
             tamano, SpriteEffects.None, 0f);
         batch.End();

@@ -18,6 +18,9 @@ public static class ScreenManager
     public static int AnchoVentana => Nativo ? AnchoArcade : AnchoOriginal;
     public static int AltoVentana => Nativo ? AltoArcade : AltoOriginal;
     public static Viewport Vista => new(0, 0, AnchoVirtual, AltoVirtual);
+    // En Arcade las letras pasan de 960x720 a 800x600. El filtrado
+    // lineal conserva trazos finos que PointClamp puede descartar.
+    public static SamplerState FiltroInterfaz => Nativo ? SamplerState.LinearClamp : SamplerState.PointClamp;
 
     public static Rectangle AreaPresentacion(int ancho, int alto)
     {

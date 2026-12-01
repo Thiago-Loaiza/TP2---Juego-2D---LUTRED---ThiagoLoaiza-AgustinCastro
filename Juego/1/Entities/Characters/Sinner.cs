@@ -445,6 +445,10 @@ public class Sinner
             bool reduciendoVelocidad = velocidadObjetivo.LengthSquared()
                 < _velocidadActual.LengthSquared();
             float cambioPorSegundo = reduciendoVelocidad ? Frenado : Aceleracion;
+            // Pies agiles reduce el tiempo y la distancia de deslizamiento
+            // un 10% por stack, para una misma velocidad. TETUTRED omite la inercia.
+            float factorDeslizamiento = 1f - 0.1f * Mejoras.Cantidad("PiezAgiles");
+            cambioPorSegundo /= Math.Max(0.1f, factorDeslizamiento);
             _velocidadActual = AcercarVelocidad(
                 _velocidadActual, velocidadObjetivo, cambioPorSegundo * segundos);
         }

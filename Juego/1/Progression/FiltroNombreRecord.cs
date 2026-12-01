@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using System.IO;
 using System.Text;
 
 namespace _1.Progression;
@@ -31,16 +32,38 @@ public static class FiltroNombreRecord
         "COCKSUCKER", "DUMBASS", "JACKASS", "FAGGOT", "NIGGER", "NIGGA", "CUNT", "WHORE", "WANKER"
     };
 
+    static FiltroNombreRecord()
+    {
+        // Recursos incrustados: tambien disponibles en el Arcade sin Internet.
+        var ensamblado = typeof(FiltroNombreRecord).Assembly;
+        foreach (string archivo in new[] { "ldnoobw-en.txt", "ldnoobw-es.txt", "profanity-list-en.txt" })
+        {
+            using var recurso = ensamblado.GetManifestResourceStream("LUTRED.Diccionarios." + archivo)
+                ?? throw new InvalidOperationException("Falta el diccionario " + archivo);
+            using var lector = new StreamReader(recurso, Encoding.UTF8);
+            string linea;
+            while ((linea = lector.ReadLine()) != null)
+            {
+                var termino = new StringBuilder();
+                foreach (char c in linea.Normalize(NormalizationForm.FormKD).ToUpperInvariant())
+                    if (char.IsLetter(c)) termino.Append(c);
+                // Evitar abreviaturas demasiado cortas y coincidencias accidentales.
+                if (termino.Length >= 3) Palabras.Add(termino.ToString());
+            }
+        }
+    }
+
     public static bool ContieneMalasPalabras(string nombre)
     {
         if (string.IsNullOrWhiteSpace(nombre)) return false;
         var limpio = new StringBuilder();
+        var limpioLiteral = new StringBuilder();
         var palabra = new StringBuilder();
         var palabraLiteral = new StringBuilder();
         foreach (char original in nombre.Normalize(NormalizationForm.FormKD).ToUpperInvariant())
         {
             if (CharUnicodeInfo.GetUnicodeCategory(original) == UnicodeCategory.NonSpacingMark) continue;
-            if (char.IsLetter(original)) palabraLiteral.Append(original);
+            if (char.IsLetter(original)) { palabraLiteral.Append(original); limpioLiteral.Append(original); }
             else
             {
                 if (Palabras.Contains(palabraLiteral.ToString())) return true;
@@ -60,7 +83,7 @@ public static class FiltroNombreRecord
         }
         if (Palabras.Contains(palabra.ToString()) || Palabras.Contains(palabraLiteral.ToString())) return true;
         string compacto = limpio.ToString();
-        if (Palabras.Contains(compacto)) return true;
+        if (Palabras.Contains(compacto) || Palabras.Contains(limpioLiteral.ToString())) return true;
         foreach (string fragmento in Fragmentos)
             if (compacto.Contains(fragmento, StringComparison.Ordinal)) return true;
         return false;
